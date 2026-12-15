@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Mural de Jogos</title>
+<style>
+  :root {
+    --bg: #11131a; --panel: #171a23; --panel2: #1e222d; --line: #2a2f3c; --line2: #353b4a;
+    --text: #e8eaf0; --muted: #8d93a3; --faint: #5d6374;
+    --accent: #e2774f; --accent2: #f09a78; --accent-bg: rgba(226,119,79,.14);
+    --ok: #5fc48a; --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 14px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; user-select: none; overflow: hidden; }
+  button, input, select { font: inherit; color: inherit; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: #2c3140; border-radius: 10px; border: 2px solid var(--bg); }
+  ::-webkit-scrollbar-track { background: transparent; }
+
+  .app { display: grid; grid-template-columns: 220px 1fr; grid-template-rows: 60px 1fr; height: 100vh; }
+  header { grid-column: 1 / 3; display: flex; align-items: center; gap: 14px; padding: 0 20px;
+    border-bottom: 1px solid var(--line); background: linear-gradient(180deg, #151821, #12141b); }
+  header .logo { width: 30px; height: 30px; color: #fff; }
+  header h1 { font-size: 17px; font-weight: 600; margin: 0; letter-spacing: .2px; }
+  header .status { margin-left: auto; color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 8px; }
+  header .status .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  header .status.busy .dot { background: var(--accent); box-shadow: 0 0 8px var(--accent); animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+
+  nav { border-right: 1px solid var(--line); padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; background: #13151d; }
+  nav button { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 0; border-radius: 9px;
+    background: none; color: var(--muted); cursor: pointer; text-align: left; font-weight: 500; transition: .15s; }
+  nav button svg { width: 19px; height: 19px; flex: none; }
+  nav button:hover { background: var(--panel2); color: var(--text); }
+  nav button.on { background: var(--accent-bg); color: var(--accent2); }
+  nav .spacer { flex: 1; }
+  nav .hint { color: var(--faint); font-size: 12px; padding: 8px 12px; }
+
+  main { overflow: auto; padding: 24px 28px 40px; }
+  .page { display: none; animation: fade .2s; }
+  .page.on { display: block; }
+  @keyframes fade { from { opacity: 0; transform: translateY(4px); } }
+  .page h2 { font-size: 22px; font-weight: 600; margin: 0 0 4px; }
+  .page .sub { color: var(--muted); margin: 0 0 22px; }
+
+  .two { display: grid; grid-template-columns: minmax(330px, 400px) 1fr; gap: 24px; align-items: start; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; }
+  .card h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); margin: 0 0 14px; font-weight: 600; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; }
+  .row + .row { border-top: 1px solid #20242f; }
+  .row label, .row .lbl { color: #cfd3dc; }
+  .row .val { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 46px; text-align: right; font-size: 13px; }
+  .slider { display: flex; align-items: center; gap: 10px; flex: 1; justify-content: flex-end; max-width: 230px; }
+
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 150px; height: 4px; border-radius: 4px; background: var(--line2); outline: none; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #fff;
+    box-shadow: 0 0 0 4px var(--accent-bg), 0 1px 3px rgba(0,0,0,.5); cursor: pointer; }
+
+  .swatch { position: relative; width: 38px; height: 26px; border-radius: 7px; border: 1px solid var(--line2); overflow: hidden; cursor: pointer; }
+  .swatch input { position: absolute; inset: -8px; width: 60px; height: 50px; border: 0; padding: 0; cursor: pointer; }
+
+  .switch { position: relative; width: 40px; height: 22px; flex: none; }
+  .switch input { display: none; }
+  .switch span { position: absolute; inset: 0; border-radius: 22px; background: var(--line2); transition: .2s; cursor: pointer; }
+  .switch span::after { content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: .2s; }
+  .switch input:checked + span { background: var(--accent); }
+  .switch input:checked + span::after { transform: translateX(18px); }
+
+  select { background: var(--panel2); border: 1px solid var(--line2); border-radius: 8px; padding: 6px 10px; outline: none; min-width: 200px; cursor: pointer; }
+  select:focus, input[type=text]:focus, input[type=number]:focus { border-color: var(--accent); }
+  input[type=text], input[type=number] { background: var(--panel2); border: 1px solid var(--line2); border-radius: 8px; padding: 7px 10px; outline: none; user-select: text; }
+  input[type=number] { width: 76px; }
+
+  .btn { border: 1px solid var(--line2); background: var(--panel2); border-radius: 8px; padding: 7px 14px; cursor: pointer; transition: .15s; white-space: nowrap; }
+  .btn:hover { border-color: #4a5164; background: #252a37; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .btn.primary:hover { background: #ec8562; }
+  .btn.ghost { background: none; border-color: transparent; color: var(--muted); }
+  .btn.ghost:hover { color: var(--text); background: var(--panel2); }
+  .btn.small { padding: 4px 10px; font-size: 13px; }
+
+  .seg { display: inline-flex; background: var(--panel2); border: 1px solid var(--line2); border-radius: 9px; padding: 3px; gap: 2px; }
+  .seg button { border: 0; background: none; padding: 5px 12px; border-radius: 7px; cursor: pointer; color: var(--muted); }
+  .seg button.on { background: #323848; color: var(--text); }
+
+  .margins { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 10px 12px; align-items: center; padding-top: 6px; }
+  .margins span { color: #cfd3dc; }
+
+  /* prévia */
+  .monitor { position: sticky; top: 0; }
+  .screen { background: #000; border-radius: 14px; padding: 10px; border: 1px solid var(--line2);
+    box-shadow: 0 20px 60px rgba(0,0,0,.45); }
+  .screen img { width: 100%; display: block; border-radius: 6px; aspect-ratio: 16/9; object-fit: contain; background: #0b0c10; }
+  .stand { width: 120px; height: 18px; margin: 0 auto; background: linear-gradient(#1d2029, #15171e); clip-path: polygon(20% 0, 80% 0, 100% 100%, 0 100%); }
+  .info { color: var(--muted); text-align: center; margin-top: 14px; font-size: 13px; }
+  .info b { color: var(--text); font-weight: 600; }
+  .info.warn b { color: var(--accent2); }
+  .bgname { color: var(--muted); font-size: 13px; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* jogos */
+  .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 18px; }
+  .toolbar input[type=text] { width: 260px; padding-left: 34px;
+    background: var(--panel2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%238d93a3' stroke-width='2'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='m11 11 4 4'/%3E%3C/svg%3E") 11px 50% no-repeat; }
+  .toolbar .count { color: var(--muted); margin-left: auto; font-size: 13px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 18px; }
+  .game { position: relative; border-radius: 10px; overflow: hidden; background: var(--panel); border: 1px solid var(--line);
+    cursor: pointer; transition: transform .15s, opacity .15s, border-color .15s; }
+  .game:hover { transform: translateY(-3px); border-color: #3c4356; }
+  .game .art { aspect-ratio: 2/3; background: linear-gradient(135deg, #2b3042, #1a1d27); display: flex; align-items: center; justify-content: center;
+    text-align: center; padding: 10px; font-weight: 600; color: #c9cddb; }
+  .game .art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .game .art:has(img) { padding: 0; }
+  .game .meta { padding: 8px 10px 10px; }
+  .game .name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .game .src { font-size: 11px; color: var(--muted); display: flex; gap: 6px; align-items: center; margin-top: 2px; }
+  .badge { font-size: 10px; padding: 1px 6px; border-radius: 5px; background: var(--panel2); border: 1px solid var(--line2); color: var(--muted); }
+  .game.hidden { opacity: .35; }
+  .game.hidden:hover { opacity: .7; }
+  .game .eye { position: absolute; top: 8px; left: 8px; width: 28px; height: 28px; border-radius: 8px; background: rgba(10,12,16,.75);
+    display: flex; align-items: center; justify-content: center; opacity: 0; transition: .15s; backdrop-filter: blur(4px); }
+  .game .more { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border-radius: 8px; border: 0; background: rgba(10,12,16,.75);
+    display: flex; align-items: center; justify-content: center; opacity: 0; cursor: pointer; transition: .15s; backdrop-filter: blur(4px); }
+  .game:hover .eye, .game:hover .more, .game.hidden .eye { opacity: 1; }
+  .game svg { width: 16px; height: 16px; }
+
+  .menu { position: fixed; z-index: 50; background: #1d212c; border: 1px solid var(--line2); border-radius: 10px; padding: 6px; min-width: 210px;
+    box-shadow: 0 12px 40px rgba(0,0,0,.5); display: none; }
+  .menu.on { display: block; animation: fade .12s; }
+  .menu button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 8px 12px; border-radius: 7px; cursor: pointer; }
+  .menu button:hover { background: #2a3040; }
+  .menu hr { border: 0; border-top: 1px solid var(--line); margin: 5px 4px; }
+  .menu .note { color: var(--faint); font-size: 12px; padding: 4px 12px 6px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* bibliotecas */
+  .stores { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 16px; }
+  .store { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+  .store .top { display: flex; align-items: center; gap: 12px; }
+  .store .ic { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; }
+  .store .title { font-weight: 600; }
+  .store .n { color: var(--muted); font-size: 13px; }
+  .store .top .switch { margin-left: auto; }
+  .store p { margin: 0; color: var(--muted); font-size: 12.5px; }
+  .folders { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 14px; }
+  .folder { display: flex; align-items: center; gap: 12px; background: var(--panel2); border: 1px solid var(--line); border-radius: 9px; padding: 9px 12px; }
+  .folder svg { width: 18px; height: 18px; color: var(--accent2); flex: none; }
+  .folder .p { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .folder .k { color: var(--muted); font-size: 12px; }
+  .empty { color: var(--faint); padding: 10px 2px; }
+
+  /* geral: canto da engrenagem */
+  .corner { position: relative; width: 240px; height: 140px; border-radius: 10px; border: 2px solid var(--line2); background: linear-gradient(135deg, #1b1f2a, #232838); }
+  .corner::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 14px; background: #2a3040; border-radius: 0 0 8px 8px; }
+  .corner button { position: absolute; width: 30px; height: 30px; border-radius: 50%; border: 2px dashed #4a5164; background: none; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; color: transparent; transition: .15s; z-index: 1; }
+  .corner button:hover { border-color: var(--accent); }
+  .corner button.on { border: 0; background: rgba(0,0,0,.35); color: #fff; }
+  .corner button svg { width: 22px; height: 22px; }
+  .corner .tl { left: 8px; top: 8px; } .corner .tr { right: 8px; top: 8px; }
+  .corner .bl { left: 8px; bottom: 20px; } .corner .br { right: 8px; bottom: 20px; }
+  .gearrow { display: flex; gap: 22px; align-items: center; padding: 6px 0; }
+  .gearrow p { color: var(--muted); margin: 0 0 10px; max-width: 320px; }
+
+  .modal { position: fixed; inset: 0; background: rgba(5,6,9,.6); display: none; align-items: center; justify-content: center; z-index: 60; backdrop-filter: blur(3px); }
+  .modal.on { display: flex; }
+  .modal .box { background: var(--panel); border: 1px solid var(--line2); border-radius: 14px; padding: 22px; width: 420px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+  .modal h4 { margin: 0 0 4px; font-size: 16px; }
+  .modal p { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+  .modal input { width: 100%; }
+  .modal .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-gear" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M10.3 2h3.4l.5 2.6a7.8 7.8 0 0 1 1.9 1.1l2.5-.9 1.7 3-2 1.7a7.9 7.9 0 0 1 0 2.2l2 1.7-1.7 3-2.5-.9a7.8 7.8 0 0 1-1.9 1.1l-.5 2.6h-3.4l-.5-2.6a7.8 7.8 0 0 1-1.9-1.1l-2.5.9-1.7-3 2-1.7a7.9 7.9 0 0 1 0-2.2l-2-1.7 1.7-3 2.5.9a7.8 7.8 0 0 1 1.9-1.1zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></symbol>
+  <symbol id="i-wall" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2.5" y="4.5" width="19" height="15" rx="1"/><path d="M2.5 9.5h19M2.5 14.5h19M12 4.5v5M7 9.5v5M17 9.5v5M12 14.5v5"/></g></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="9" rx="1.5"/><rect x="3" y="15" width="7" height="6" rx="1.5"/><rect x="14" y="15" width="7" height="6" rx="1.5"/></g></symbol>
+  <symbol id="i-lib" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V5M9 20V5M14 20 17 5l4 1-3 14z"/><path d="M3 20h18"/></g></symbol>
+  <symbol id="i-cog" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></g></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></g></symbol>
+  <symbol id="i-eyeoff" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><path d="M17.9 17.9A10.4 10.4 0 0 1 12 19c-6.5 0-10-7-10-7a18 18 0 0 1 4.1-5M9.9 5.2A9.6 9.6 0 0 1 12 5c6.5 0 10 7 10 7a18 18 0 0 1-2.2 3.2M3 3l18 18"/></g></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-exe" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8h18M7 13l2 2-2 2M11 17h4"/></g></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M6 6l12 12M18 6 6 18"/></symbol>
+</svg>
+
+<div class="app">
+  <header>
+    <svg class="logo"><use href="#i-wall"/></svg>
+    <h1>Mural de Jogos</h1>
+    <div class="status" id="status"><span class="dot"></span><span id="statusText">Pronto</span></div>
+    <button class="btn" id="btnRefresh">Atualizar jogos</button>
+  </header>
+
+  <nav>
+    <button data-page="mural" class="on"><svg><use href="#i-wall"/></svg>Mural</button>
+    <button data-page="jogos"><svg><use href="#i-grid"/></svg>Jogos</button>
+    <button data-page="libs"><svg><use href="#i-lib"/></svg>Bibliotecas</button>
+    <button data-page="geral"><svg><use href="#i-cog"/></svg>Geral</button>
+    <div class="spacer"></div>
+    <div class="hint">As mudanças entram no papel de parede sozinhas.</div>
+  </nav>
+
+  <main>
+    <!-- MURAL -->
+    <section class="page on" id="p-mural">
+      <h2>Aparência do mural</h2>
+      <p class="sub">Cores, fundo e tamanho das capas. A prévia mostra o monitor principal.</p>
+      <div class="two">
+        <div>
+          <div class="card">
+            <h3>Fundo</h3>
+            <div class="row"><span class="lbl">Cor de fundo</span><label class="swatch"><input type="color" data-key="BackgroundColor"></label></div>
+            <div class="row"><span class="lbl">Imagem de fundo</span>
+              <div style="display:flex;gap:8px;align-items:center"><span class="bgname" id="bgName"></span>
+                <button class="btn small" id="btnBg">Escolher</button><button class="btn small ghost" id="btnBgClear" title="Tirar a imagem">Tirar</button></div></div>
+            <div class="row"><span class="lbl">Escurecer imagem</span><div class="slider"><input type="range" min="0" max="100" data-key="BackgroundDim"><span class="val" data-val="BackgroundDim" data-unit="%"></span></div></div>
+          </div>
+
+          <div class="card">
+            <h3>Capas</h3>
+            <div class="row"><span class="lbl">Tamanho máximo</span><div class="slider"><input type="range" min="60" max="400" data-key="MaxCoverWidth"><span class="val" data-val="MaxCoverWidth" data-unit="px"></span></div></div>
+            <div class="row"><span class="lbl">Tamanho mínimo</span><div class="slider"><input type="range" min="40" max="300" data-key="MinCoverWidth"><span class="val" data-val="MinCoverWidth" data-unit="px"></span></div></div>
+            <div class="row"><span class="lbl">Espaçamento</span><div class="slider"><input type="range" min="0" max="100" data-key="Spacing"><span class="val" data-val="Spacing" data-unit="px"></span></div></div>
+            <div class="row"><span class="lbl">Mostrar o nome</span><label class="switch"><input type="checkbox" data-key="ShowNames"><span></span></label></div>
+            <div class="row"><span class="lbl">Faixa do nome</span><label class="swatch"><input type="color" data-key="LabelColor"></label></div>
+            <div class="row"><span class="lbl">Cor do texto</span><label class="swatch"><input type="color" data-key="TextColor"></label></div>
+          </div>
+
+          <div class="card">
+            <h3>Ordem</h3>
+            <div class="row"><span class="lbl">Organizar por</span>
+              <select data-key="Sort">
+                <option value="Nome">Nome (A → Z)</option>
+                <option value="NomeZA">Nome (Z → A)</option>
+                <option value="UltimoJogado">Último jogado</option>
+                <option value="Instalacao">Instalação (mais recentes)</option>
+                <option value="InstalacaoAntigos">Instalação (mais antigos)</option>
+              </select></div>
+          </div>
+
+          <div class="card">
+            <h3>Margens</h3>
+            <p class="sub" style="margin:0 0 6px;font-size:13px">Aumente a da esquerda para as capas não ficarem atrás dos ícones.</p>
+            <div class="margins">
+              <span>Esquerda</span><input type="number" min="0" max="3000" data-key="MarginLeft">
+              <span>Direita</span><input type="number" min="0" max="3000" data-key="MarginRight">
+              <span>Cima</span><input type="number" min="0" max="3000" data-key="MarginTop">
+              <span>Baixo</span><input type="number" min="0" max="3000" data-key="MarginBottom">
+            </div>
+          </div>
+        </div>
+
+        <div class="monitor">
+          <div class="screen"><img id="preview" alt=""></div>
+          <div class="stand"></div>
+          <div class="info" id="previewInfo"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- JOGOS -->
+    <section class="page" id="p-jogos">
+      <h2>Jogos</h2>
+      <p class="sub">Clique numa capa para mostrar ou esconder do mural. Use <b>⋯</b> para renomear, trocar a capa ou escolher como abrir.</p>
+      <div class="toolbar">
+        <input type="text" id="search" placeholder="Procurar jogo">
+        <div class="seg" id="filter">
+          <button data-f="all" class="on">Todos</button><button data-f="shown">No mural</button><button data-f="hidden">Escondidos</button>
+        </div>
+        <select id="srcFilter" style="min-width:140px"><option value="">Todas as origens</option></select>
+        <span class="count" id="count"></span>
+        <button class="btn small" id="btnShowAll">Mostrar todos</button>
+        <button class="btn small" id="btnHideAll">Esconder todos</button>
+      </div>
+      <div class="grid" id="grid"></div>
+    </section>
+
+    <!-- BIBLIOTECAS -->
+    <section class="page" id="p-libs">
+      <h2>Bibliotecas</h2>
+      <p class="sub">As lojas são lidas sozinhas, em todos os discos que elas usam. Pastas servem para jogos que não vieram de loja.</p>
+      <div class="stores">
+        <div class="store"><div class="top"><div class="ic" style="background:#1b2838;color:#66c0f4">S</div><div><div class="title">Steam</div><div class="n" data-count="Steam"></div></div>
+          <label class="switch"><input type="checkbox" data-key="UseSteam"><span></span></label></div>
+          <p>Todas as bibliotecas configuradas na Steam.</p></div>
+        <div class="store"><div class="top"><div class="ic" style="background:#2a2a2a;color:#fff">E</div><div><div class="title">Epic Games</div><div class="n" data-count="Epic"></div></div>
+          <label class="switch"><input type="checkbox" data-key="UseEpic"><span></span></label></div>
+          <p>Jogos instalados pelo launcher da Epic.</p></div>
+        <div class="store"><div class="top"><div class="ic" style="background:#107c10;color:#fff">X</div><div><div class="title">Xbox</div><div class="n" data-count="Xbox"></div></div>
+          <label class="switch"><input type="checkbox" data-key="UseXbox"><span></span></label></div>
+          <p>Jogos baixados pelo app Xbox / Game Pass.</p></div>
+      </div>
+      <div class="card">
+        <h3>Pastas e jogos avulsos</h3>
+        <div class="folders" id="folders"></div>
+        <div style="display:flex;gap:8px">
+          <button class="btn" id="btnAddFolder">+ Pasta com jogos</button>
+          <button class="btn" id="btnAddExe">+ Jogo avulso (.exe)</button>
+        </div>
+        <p class="sub" style="margin:12px 0 0;font-size:13px">A pasta pode ter subpastas de categorias: o programa desce até achar a pasta de cada jogo.</p>
+      </div>
+    </section>
+
+    <!-- GERAL -->
+    <section class="page" id="p-geral">
+      <h2>Geral</h2>
+      <p class="sub">Como o mural se comporta.</p>
+      <div class="card">
+        <h3>Abrir jogos</h3>
+        <div class="row"><span class="lbl">Abrir o jogo com</span>
+          <div class="seg" id="launchMode"><button data-v="true">Duplo clique</button><button data-v="false">Um clique</button></div></div>
+      </div>
+      <div class="card">
+        <h3>Botão de configurações na tela</h3>
+        <div class="gearrow">
+          <div class="corner" id="corner">
+            <button class="tl" data-c="SuperiorEsquerdo"><svg><use href="#i-gear"/></svg></button>
+            <button class="tr" data-c="SuperiorDireito"><svg><use href="#i-gear"/></svg></button>
+            <button class="bl" data-c="InferiorEsquerdo"><svg><use href="#i-gear"/></svg></button>
+            <button class="br" data-c="InferiorDireito"><svg><use href="#i-gear"/></svg></button>
+          </div>
+          <div>
+            <p>Escolha em que canto da tela fica a engrenagem. Um clique nela abre esta janela.</p>
+            <button class="btn small" id="btnNoGear">Sem engrenagem</button>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Sistema</h3>
+        <div class="row"><span class="lbl">Iniciar com o Windows</span><label class="switch"><input type="checkbox" data-key="Startup"><span></span></label></div>
+        <div class="row"><span class="lbl">Baixar capas que faltam (loja da Steam)</span><label class="switch"><input type="checkbox" data-key="OnlineCovers"><span></span></label></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="menu" id="menu"></div>
+<div class="modal" id="modal"><div class="box">
+  <h4>Renomear</h4><p id="modalSub"></p>
+  <input type="text" id="modalInput">
+  <div class="actions"><button class="btn ghost" id="modalCancel">Cancelar</button><button class="btn primary" id="modalOk">Salvar</button></div>
+</div></div>
+
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const send = (type, o = {}) => chrome.webview.postMessage({ type, ...o });
+let S = { config: {}, games: [], folders: [], singles: [] };
+let filter = 'all';
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function icon(id) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); const u = document.createElementNS('http://www.w3.org/2000/svg', 'use'); u.setAttribute('href', '#' + id); s.append(u); return s; }
+function set(key, value) { S.config[key] = value; send('set', { key, value }); }
+
+// navegação
+$$('nav button[data-page]').forEach(b => b.onclick = () => {
+  $$('nav button').forEach(x => x.classList.toggle('on', x === b));
+  $$('.page').forEach(p => p.classList.toggle('on', p.id === 'p-' + b.dataset.page));
+});
+
+// controles ligados à configuração
+$$('[data-key]').forEach(inp => {
+  const k = inp.dataset.key;
+  const ev = inp.type === 'range' || inp.type === 'color' ? 'input' : 'change';
+  inp.addEventListener(ev, () => {
+    const v = inp.type === 'checkbox' ? inp.checked : (inp.type === 'range' || inp.type === 'number') ? Number(inp.value) : inp.value;
+    set(k, v);
+    showVal(k);
+  });
+});
+function showVal(k) { $$(`[data-val="${k}"]`).forEach(s => s.textContent = S.config[k] + (s.dataset.unit || '')); }
+
+function renderConfig() {
+  const c = S.config;
+  $$('[data-key]').forEach(inp => {
+    const v = c[inp.dataset.key];
+    if (v === undefined) return;
+    if (inp.type === 'checkbox') inp.checked = !!v;
+    else if (document.activeElement !== inp) inp.value = inp.type === 'color' ? String(v).toLowerCase() : v;
+    showVal(inp.dataset.key);
+  });
+  $('#bgName').textContent = c.BackgroundImage ? c.BackgroundImage.split(/[\\/]/).pop() : 'nenhuma';
+  $('#btnBgClear').style.display = c.BackgroundImage ? '' : 'none';
+  $$('#launchMode button').forEach(b => b.classList.toggle('on', String(c.DoubleClickToLaunch) === b.dataset.v));
+  $$('#corner button').forEach(b => b.classList.toggle('on', b.dataset.c === c.Gear));
+}
+
+$('#btnBg').onclick = () => send('pickBg');
+$('#btnBgClear').onclick = () => send('clearBg');
+$('#btnRefresh').onclick = () => send('refresh');
+$$('#launchMode button').forEach(b => b.onclick = () => { set('DoubleClickToLaunch', b.dataset.v === 'true'); renderConfig(); });
+$$('#corner button').forEach(b => b.onclick = () => { set('Gear', b.dataset.c); renderConfig(); });
+$('#btnNoGear').onclick = () => { set('Gear', 'Nenhum'); renderConfig(); };
+
+// bibliotecas
+function renderLibs() {
+  for (const src of ['Steam', 'Epic', 'Xbox']) {
+    const n = S.games.filter(g => g.source === src).length;
+    $(`[data-count="${src}"]`).textContent = n === 1 ? '1 jogo' : n + ' jogos';
+  }
+  const box = $('#folders'); box.replaceChildren();
+  const items = [...S.folders.map(p => ({ p, k: 'Pasta com jogos', i: 'i-folder' })), ...S.singles.map(p => ({ p, k: 'Jogo avulso', i: 'i-exe' }))];
+  if (!items.length) box.append(el('div', 'empty', 'Nenhuma pasta adicionada.'));
+  for (const it of items) {
+    const row = el('div', 'folder');
+    const n = S.games.filter(g => (g.source === 'Pasta' || g.source === 'Avulso') && g.id.slice(g.id.indexOf(':') + 1).startsWith(it.p.toLowerCase())).length;
+    const txt = el('div', 'p'); txt.append(el('div', null, it.p), el('div', 'k', it.k + (it.k === 'Pasta com jogos' ? ` · ${n} ${n === 1 ? 'jogo' : 'jogos'}` : '')));
+    const rm = el('button', 'btn small ghost'); rm.title = 'Remover'; rm.append(icon('i-x'));
+    rm.querySelector('svg').style.cssText = 'width:16px;height:16px';
+    rm.onclick = () => send('removeSource', { path: it.p });
+    row.append(icon(it.i), txt, rm);
+    box.append(row);
+  }
+}
+$('#btnAddFolder').onclick = () => send('addFolder');
+$('#btnAddExe').onclick = () => send('addExe');
+
+// jogos
+$('#search').oninput = renderGames;
+$('#srcFilter').onchange = renderGames;
+$$('#filter button').forEach(b => b.onclick = () => { filter = b.dataset.f; $$('#filter button').forEach(x => x.classList.toggle('on', x === b)); renderGames(); });
+$('#btnShowAll').onclick = () => send('showAll');
+$('#btnHideAll').onclick = () => send('hideAll');
+
+function renderGames() {
+  const sources = [...new Set(S.games.map(g => g.source))];
+  const sf = $('#srcFilter'), cur = sf.value;
+  sf.replaceChildren(el('option', null, 'Todas as origens'));
+  sf.firstChild.value = '';
+  for (const s of sources) { const o = el('option', null, s); o.value = s; sf.append(o); }
+  sf.value = sources.includes(cur) ? cur : '';
+
+  const q = $('#search').value.trim().toLowerCase();
+  const list = S.games.filter(g =>
+    (!q || g.name.toLowerCase().includes(q)) &&
+    (!sf.value || g.source === sf.value) &&
+    (filter === 'all' || (filter === 'hidden') === g.hidden));
+  const shown = S.games.filter(g => !g.hidden).length;
+  $('#count').textContent = `${shown} de ${S.games.length} no mural`;
+
+  const grid = $('#grid'); grid.replaceChildren();
+  for (const g of list) {
+    const card = el('div', 'game' + (g.hidden ? ' hidden' : ''));
+    const art = el('div', 'art');
+    if (g.cover) { const img = new Image(); img.loading = 'lazy'; img.src = g.cover; art.append(img); } else art.textContent = g.name;
+    const meta = el('div', 'meta');
+    const src = el('div', 'src'); src.append(el('span', 'badge', g.source)); if (g.coverKind === 'sem capa') src.append(el('span', null, 'sem capa'));
+    meta.append(el('div', 'name', g.name), src);
+    const eye = el('div', 'eye'); eye.append(icon(g.hidden ? 'i-eyeoff' : 'i-eye'));
+    const more = el('button', 'more'); more.title = 'Opções'; more.append(icon('i-dots'));
+    more.onclick = e => { e.stopPropagation(); openMenu(g, more); };
+    card.onclick = () => send('toggle', { id: g.id });
+    card.title = g.hidden ? 'Escondido — clique para mostrar no mural' : 'No mural — clique para esconder';
+    card.append(art, meta, eye, more);
+    grid.append(card);
+  }
+}
+
+const menu = $('#menu');
+function openMenu(g, anchor) {
+  menu.replaceChildren();
+  const item = (text, fn) => { const b = el('button', null, text); b.onclick = () => { closeMenu(); fn(); }; menu.append(b); };
+  item('Abrir jogo', () => send('launch', { id: g.id }));
+  menu.append(el('hr'));
+  item('Renomear…', () => openRename(g));
+  item('Trocar capa…', () => send('cover', { id: g.id }));
+  if (g.customCover) item('Voltar à capa original', () => send('resetCover', { id: g.id }));
+  item('Escolher como abrir…', () => send('exe', { id: g.id }));
+  if (g.customExe) item('Voltar ao jeito padrão de abrir', () => send('resetExe', { id: g.id }));
+  menu.append(el('div', 'note', 'Abre com: ' + (g.launch || 'não achei o .exe')));
+  menu.classList.add('on');
+  const r = anchor.getBoundingClientRect();
+  const w = menu.offsetWidth, h = menu.offsetHeight;
+  menu.style.left = Math.min(r.right - w, innerWidth - w - 8) + 'px';
+  menu.style.top = (r.bottom + h + 8 > innerHeight ? r.top - h - 6 : r.bottom + 6) + 'px';
+}
+function closeMenu() { menu.classList.remove('on'); }
+addEventListener('click', e => { if (!menu.contains(e.target)) closeMenu(); });
+addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenu(); closeModal(); } });
+$('main').addEventListener('scroll', closeMenu);
+
+let renaming = null;
+function openRename(g) {
+  renaming = g;
+  $('#modalSub').textContent = 'Nome original: ' + g.original + '. Deixe vazio para voltar ao original.';
+  $('#modalInput').value = g.name;
+  $('#modal').classList.add('on');
+  setTimeout(() => { $('#modalInput').focus(); $('#modalInput').select(); }, 30);
+}
+function closeModal() { $('#modal').classList.remove('on'); renaming = null; }
+$('#modalCancel').onclick = closeModal;
+$('#modalOk').onclick = () => { if (renaming) send('rename', { id: renaming.id, value: $('#modalInput').value }); closeModal(); };
+$('#modalInput').onkeydown = e => { if (e.key === 'Enter') $('#modalOk').click(); };
+
+// mensagens do programa
+let busyTimer;
+chrome.webview.addEventListener('message', e => {
+  const m = e.data;
+  if (m.type === 'state') {
+    S = m;
+    renderConfig(); renderLibs(); renderGames();
+  } else if (m.type === 'preview') {
+    $('#preview').src = m.url;
+    const info = $('#previewInfo');
+    info.className = 'info' + (m.shown < m.total ? ' warn' : '');
+    info.replaceChildren();
+    if (m.total === 0) info.textContent = 'Nenhum jogo no mural.';
+    else if (m.shown < m.total) { info.append('Cabem '); info.append(el('b', null, `${m.shown} de ${m.total}`)); info.append(' jogos. Diminua o tamanho mínimo ou esconda alguns.'); }
+    else { info.append(el('b', null, `${m.total} jogos`)); info.append(` · tela ${m.width}×${m.height}`); }
+  } else if (m.type === 'status') {
+    $('#statusText').textContent = m.text;
+    const busy = /\.\.\.|…/.test(m.text);
+    $('#status').classList.toggle('busy', busy);
+    clearTimeout(busyTimer);
+    if (!busy) busyTimer = setTimeout(() => $('#statusText').textContent = 'Pronto', 4000);
+  }
+});
+send('ready');
+</script>
+</body>
+</html>

@@ -1,0 +1,337 @@
+using System.Drawing.Imaging;
+using System.Text.Json;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+using Microsoft.Win32;
+
+namespace GameWall;
+
+/// <summary>Janela de configurações: a interface é uma página HTML (ui/index.html) dentro de um WebView2.</summary>
+public sealed class SettingsForm : Form
+{
+    const string Host = "https://mural.app/";
+    const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    const string RunName = "MuralDeJogos";
+
+    readonly TrayApp app;
+    readonly WebView2 web = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(17, 19, 26) };
+    readonly System.Windows.Forms.Timer previewTimer = new() { Interval = 120 };
+    readonly System.Windows.Forms.Timer applyTimer = new() { Interval = 900 };
+    readonly Dictionary<string, byte[]> thumbs = new();
+    byte[] previewJpg = Array.Empty<byte>();
+    int previewVersion;
+    CoreWebView2? core;
+
+    static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+
+    AppConfig Cfg => app.Config;
+
+    public SettingsForm(TrayApp app)
+    {
+        this.app = app;
+        Text = "Mural de Jogos";
+        Icon = AppIcon.Large;
+        BackColor = Color.FromArgb(17, 19, 26);
+        Size = new Size(1360, 880);
+        MinimumSize = new Size(1040, 680);
+        StartPosition = FormStartPosition.CenterScreen;
+        Controls.Add(web);
+
+        previewTimer.Tick += (_, _) => { previewTimer.Stop(); RenderPreview(); };
+        applyTimer.Tick += (_, _) => { applyTimer.Stop(); app.ApplyWallpaper(); };
+        app.Status += OnStatus;
+        app.GamesChanged += OnGamesChanged;
+        FormClosed += (_, _) =>
+        {
+            app.Status -= OnStatus;
+            app.GamesChanged -= OnGamesChanged;
+            if (applyTimer.Enabled) { applyTimer.Stop(); app.ApplyWallpaper(); }
+        };
+        Load += async (_, _) => await InitWebAsync();
+    }
+
+    async Task InitWebAsync()
+    {
+        try
+        {
+            var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(AppPaths.DataDir, "webview"));
+            await web.EnsureCoreWebView2Async(env);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Não consegui abrir a interface (WebView2).\n" + ex.Message, "Mural de Jogos", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Close();
+            return;
+        }
+        core = web.CoreWebView2;
+        core.Settings.AreDefaultContextMenusEnabled = false;
+        core.Settings.AreDevToolsEnabled = false;
+        core.Settings.IsStatusBarEnabled = false;
+        core.Settings.IsZoomControlEnabled = false;
+        core.AddWebResourceRequestedFilter(Host + "*", CoreWebView2WebResourceContext.All);
+        core.WebResourceRequested += OnResource;
+        core.WebMessageReceived += OnMessage;
+        core.Navigate(Host + "index.html");
+    }
+
+    // ---------- arquivos servidos para a página ----------
+
+    void OnResource(object? s, CoreWebView2WebResourceRequestedEventArgs e)
+    {
+        var uri = new Uri(e.Request.Uri);
+        byte[]? body = null;
+        var type = "application/octet-stream";
+        switch (uri.AbsolutePath)
+        {
+            case "/index.html":
+                using (var rs = typeof(SettingsForm).Assembly.GetManifestResourceStream("index.html")!)
+                using (var ms = new MemoryStream()) { rs.CopyTo(ms); body = ms.ToArray(); }
+                type = "text/html; charset=utf-8";
+                break;
+            case "/previa.jpg":
+                body = previewJpg;
+                type = "image/jpeg";
+                break;
+            case "/capa":
+                var id = System.Web.HttpUtility.ParseQueryString(uri.Query)["id"];
+                var g = app.Games.FirstOrDefault(x => x.Id == id);
+                if (g?.CoverPath != null) { body = Thumb(g.CoverPath); type = "image/jpeg"; }
+                break;
+        }
+        e.Response = body == null
+            ? core!.Environment.CreateWebResourceResponse(null, 404, "Not Found", "")
+            : core!.Environment.CreateWebResourceResponse(new MemoryStream(body), 200, "OK", $"Content-Type: {type}\nCache-Control: no-store");
+    }
+
+    byte[]? Thumb(string path)
+    {
+        if (thumbs.TryGetValue(path, out var b)) return b;
+        var img = app.Cache.Get(path, 300);
+        if (img == null) return null;
+        using var ms = new MemoryStream();
+        img.Save(ms, ImageFormat.Jpeg);
+        return thumbs[path] = ms.ToArray();
+    }
+
+    // ---------- estado enviado para a página ----------
+
+    void Post(object msg)
+    {
+        if (core != null && !IsDisposed) core.PostWebMessageAsJson(JsonSerializer.Serialize(msg, Json));
+    }
+
+    void OnStatus(string m) => Post(new { type = "status", text = m });
+
+    void OnGamesChanged()
+    {
+        thumbs.Clear();
+        SendState();
+        RenderPreview();
+    }
+
+    static string CoverLabel(CoverKind k) => k switch
+    {
+        CoverKind.Propria => "própria", CoverKind.Local => "local", CoverKind.Baixada => "baixada", _ => "sem capa",
+    };
+
+    string LaunchLabel(Game g)
+    {
+        if (Cfg.CustomExes.TryGetValue(g.Id, out var e)) return e;
+        if (g.SteamAppId != null) return "Steam";
+        if (g.EpicLaunchUri != null) return "Epic Games";
+        if (g.XboxAppId != null) return "App Xbox";
+        return g.ExePath ?? Launcher.FindExe(g.InstallDir) ?? "";
+    }
+
+    void SendState()
+    {
+        Post(new
+        {
+            type = "state",
+            // Dicionário: as chaves ficam com o mesmo nome das opções (a página usa esses nomes).
+            config = new Dictionary<string, object?>
+            {
+                ["UseSteam"] = Cfg.UseSteam, ["UseEpic"] = Cfg.UseEpic, ["UseXbox"] = Cfg.UseXbox, ["OnlineCovers"] = Cfg.OnlineCovers,
+                ["BackgroundColor"] = Cfg.BackgroundColor, ["BackgroundImage"] = Cfg.BackgroundImage, ["BackgroundDim"] = Cfg.BackgroundDim,
+                ["LabelColor"] = Cfg.LabelColor, ["TextColor"] = Cfg.TextColor, ["ShowNames"] = Cfg.ShowNames,
+                ["MaxCoverWidth"] = Cfg.MaxCoverWidth, ["MinCoverWidth"] = Cfg.MinCoverWidth, ["Spacing"] = Cfg.Spacing,
+                ["MarginLeft"] = Cfg.MarginLeft, ["MarginTop"] = Cfg.MarginTop, ["MarginRight"] = Cfg.MarginRight, ["MarginBottom"] = Cfg.MarginBottom,
+                ["Sort"] = Cfg.Sort.ToString(), ["Gear"] = Cfg.Gear.ToString(), ["DoubleClickToLaunch"] = Cfg.DoubleClickToLaunch,
+                ["Startup"] = IsStartupEnabled(),
+            },
+            folders = Cfg.GameFolders,
+            singles = Cfg.SingleGames,
+            games = app.Games.OrderBy(g => g.DisplayName, StringComparer.CurrentCultureIgnoreCase).Select(g => new
+            {
+                g.Id,
+                Name = g.DisplayName,
+                Original = g.Name,
+                g.Source,
+                Hidden = Cfg.Hidden.Contains(g.Id),
+                Cover = g.CoverPath == null ? null : $"{Host}capa?id={Uri.EscapeDataString(g.Id)}&v={g.CoverPath.GetHashCode():x}",
+                CoverKind = CoverLabel(g.CoverKind),
+                Launch = LaunchLabel(g),
+                CustomExe = Cfg.CustomExes.ContainsKey(g.Id),
+                CustomCover = Cfg.CustomCovers.ContainsKey(g.Id),
+            }),
+        });
+    }
+
+    void RenderPreview()
+    {
+        var screen = Screen.PrimaryScreen!;
+        var b = screen.Bounds;
+        var work = new Rectangle(screen.WorkingArea.X - b.X, screen.WorkingArea.Y - b.Y, screen.WorkingArea.Width, screen.WorkingArea.Height);
+        var r = Renderer.Render(Library.Visible(Cfg, app.Games), Cfg, b.Size, work, app.Cache);
+        using (r.Image)
+        using (var ms = new MemoryStream())
+        {
+            r.Image.Save(ms, ImageFormat.Jpeg);
+            previewJpg = ms.ToArray();
+        }
+        Post(new
+        {
+            type = "preview",
+            url = $"{Host}previa.jpg?v={++previewVersion}",
+            shown = r.Cards.Count,
+            total = r.Total,
+            width = b.Width,
+            height = b.Height,
+        });
+    }
+
+    void Changed(bool apply = true)
+    {
+        Cfg.Save();
+        previewTimer.Stop(); previewTimer.Start();
+        if (apply) { applyTimer.Stop(); applyTimer.Start(); }
+    }
+
+    // ---------- mensagens da página ----------
+
+    async void OnMessage(object? s, CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        JsonElement m;
+        try { m = JsonDocument.Parse(e.WebMessageAsJson).RootElement; } catch { return; }
+        string Str(string k) => m.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+        var game = app.Games.FirstOrDefault(g => g.Id == Str("id"));
+
+        switch (Str("type"))
+        {
+            case "ready": SendState(); RenderPreview(); break;
+            case "set": await SetValue(Str("key"), m.GetProperty("value")); break;
+            case "refresh": await app.RefreshAsync(true); break;
+            case "apply": applyTimer.Stop(); app.ApplyWallpaper(); break;
+
+            case "addFolder":
+                using (var d = new FolderBrowserDialog { Description = "Pasta com jogos (pode ter subpastas de categorias)", UseDescriptionForTitle = true })
+                    if (d.ShowDialog(this) == DialogResult.OK && !Cfg.GameFolders.Contains(d.SelectedPath, StringComparer.OrdinalIgnoreCase))
+                    { Cfg.GameFolders.Add(d.SelectedPath); Cfg.Save(); await app.RefreshAsync(false); }
+                break;
+            case "addExe":
+                using (var d = new OpenFileDialog { Title = "Executável do jogo", Filter = "Programas (*.exe)|*.exe" })
+                    if (d.ShowDialog(this) == DialogResult.OK && !Cfg.SingleGames.Contains(d.FileName, StringComparer.OrdinalIgnoreCase))
+                    { Cfg.SingleGames.Add(d.FileName); Cfg.Save(); await app.RefreshAsync(false); }
+                break;
+            case "removeSource":
+                var p = Str("path");
+                Cfg.GameFolders.RemoveAll(x => x.Equals(p, StringComparison.OrdinalIgnoreCase));
+                Cfg.SingleGames.RemoveAll(x => x.Equals(p, StringComparison.OrdinalIgnoreCase));
+                Cfg.Save();
+                await app.RefreshAsync(false);
+                break;
+
+            case "pickBg":
+                using (var d = new OpenFileDialog { Title = "Imagem de fundo", Filter = "Imagens|*.jpg;*.jpeg;*.png;*.bmp" })
+                    if (d.ShowDialog(this) == DialogResult.OK)
+                    { app.Cache.Forget(d.FileName); Cfg.BackgroundImage = d.FileName; Changed(); SendState(); }
+                break;
+            case "clearBg": Cfg.BackgroundImage = null; Changed(); SendState(); break;
+
+            case "toggle" when game != null:
+                if (!Cfg.Hidden.Remove(game.Id)) Cfg.Hidden.Add(game.Id);
+                Changed(); SendState();
+                break;
+            case "showAll": Cfg.Hidden.Clear(); Changed(); SendState(); break;
+            case "hideAll": foreach (var g in app.Games) Cfg.Hidden.Add(g.Id); Changed(); SendState(); break;
+            case "rename" when game != null:
+                var name = Str("value").Trim();
+                if (name == "" || name == game.Name) Cfg.CustomNames.Remove(game.Id); else Cfg.CustomNames[game.Id] = name;
+                Library.ApplyNames(app.Games, Cfg);
+                Changed(); SendState();
+                break;
+            case "cover" when game != null:
+                using (var d = new OpenFileDialog { Title = $"Capa para {game.DisplayName} (em pé, 2:3)", Filter = "Imagens|*.jpg;*.jpeg;*.png;*.bmp" })
+                    if (d.ShowDialog(this) == DialogResult.OK)
+                    {
+                        app.Cache.Forget(d.FileName); thumbs.Remove(d.FileName);
+                        Cfg.CustomCovers[game.Id] = d.FileName;
+                        CoverService.ResolveLocal(game, Cfg);
+                        Changed(); SendState();
+                    }
+                break;
+            case "resetCover" when game != null:
+                Cfg.CustomCovers.Remove(game.Id);
+                CoverService.ResolveLocal(game, Cfg);
+                Changed(); SendState();
+                break;
+            case "exe" when game != null:
+                using (var d = new OpenFileDialog { Title = $"Como abrir {game.DisplayName}", Filter = "Programas e atalhos|*.exe;*.lnk;*.url;*.bat|Todos|*.*" })
+                {
+                    if (game.InstallDir != null && Directory.Exists(game.InstallDir)) d.InitialDirectory = game.InstallDir;
+                    if (d.ShowDialog(this) == DialogResult.OK) { Cfg.CustomExes[game.Id] = d.FileName; Cfg.Save(); SendState(); }
+                }
+                break;
+            case "resetExe" when game != null: Cfg.CustomExes.Remove(game.Id); Cfg.Save(); SendState(); break;
+            case "launch" when game != null: Launcher.Launch(game, Cfg); break;
+        }
+    }
+
+    async Task SetValue(string key, JsonElement v)
+    {
+        int I() => v.ValueKind == JsonValueKind.Number ? v.GetInt32() : int.TryParse(v.GetString(), out var n) ? n : 0;
+        bool B() => v.ValueKind == JsonValueKind.True;
+        string S() => v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : v.ToString();
+
+        var rescan = false;
+        switch (key)
+        {
+            case "UseSteam": Cfg.UseSteam = B(); rescan = true; break;
+            case "UseEpic": Cfg.UseEpic = B(); rescan = true; break;
+            case "UseXbox": Cfg.UseXbox = B(); rescan = true; break;
+            case "OnlineCovers": Cfg.OnlineCovers = B(); rescan = true; break;
+            case "BackgroundColor": Cfg.BackgroundColor = S(); break;
+            case "LabelColor": Cfg.LabelColor = S(); break;
+            case "TextColor": Cfg.TextColor = S(); break;
+            case "BackgroundDim": Cfg.BackgroundDim = Math.Clamp(I(), 0, 100); break;
+            case "ShowNames": Cfg.ShowNames = B(); break;
+            case "MaxCoverWidth": Cfg.MaxCoverWidth = Math.Clamp(I(), 40, 500); break;
+            case "MinCoverWidth": Cfg.MinCoverWidth = Math.Clamp(I(), 30, 400); break;
+            case "Spacing": Cfg.Spacing = Math.Clamp(I(), 0, 150); break;
+            case "MarginLeft": Cfg.MarginLeft = Math.Clamp(I(), 0, 3000); break;
+            case "MarginTop": Cfg.MarginTop = Math.Clamp(I(), 0, 3000); break;
+            case "MarginRight": Cfg.MarginRight = Math.Clamp(I(), 0, 3000); break;
+            case "MarginBottom": Cfg.MarginBottom = Math.Clamp(I(), 0, 3000); break;
+            case "Sort": if (Enum.TryParse<SortMode>(S(), out var so)) Cfg.Sort = so; break;
+            case "Gear": if (Enum.TryParse<GearCorner>(S(), out var gc)) Cfg.Gear = gc; break;
+            case "DoubleClickToLaunch": Cfg.DoubleClickToLaunch = B(); break;
+            case "Startup": SetStartup(B()); SendState(); return;
+            default: return;
+        }
+        if (rescan) { Cfg.Save(); await app.RefreshAsync(key == "OnlineCovers"); }
+        else Changed();
+    }
+
+    static bool IsStartupEnabled()
+    {
+        using var k = Registry.CurrentUser.OpenSubKey(RunKey);
+        return k?.GetValue(RunName) != null;
+    }
+
+    static void SetStartup(bool on)
+    {
+        using var k = Registry.CurrentUser.CreateSubKey(RunKey);
+        if (on) k.SetValue(RunName, $"\"{Environment.ProcessPath}\"");
+        else k.DeleteValue(RunName, false);
+    }
+}
