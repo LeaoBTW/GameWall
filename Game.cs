@@ -1,6 +1,6 @@
 namespace GameWall;
 
-public enum CoverKind { Nenhuma, Propria, Local, Baixada }
+public enum CoverKind { Nenhuma, Propria, Local, Baixada, Icone }
 
 public class Game
 {
@@ -23,6 +23,14 @@ public class Game
     public string? FallbackCover { get; init; }
     public string? CoverPath { get; set; }
     public CoverKind CoverKind { get; set; }
+
+    /// <summary>Pasta escolhida pelo usuário de onde o jogo veio (só para jogos de pasta).</summary>
+    public string? Group { get; init; }
+
+    /// <summary>Ainda baixando ou instalando.</summary>
+    public bool Installing { get; init; }
+    /// <summary>Progresso do download, de 0 a 1, quando a loja informa.</summary>
+    public double? Progress { get; init; }
 
     public DateTime? LastPlayed { get; init; }
     public DateTime? InstalledAt { get; init; }

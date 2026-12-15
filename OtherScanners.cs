@@ -22,12 +22,15 @@ public static class EpicScanner
     static string Str(JsonElement e, string k) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
 
+    public static string NewLauncherDir =>
+        Registry.GetValue(@"HKEY_CURRENT_USER\Software\Epic Games\EpicGamesLauncher", "AppDataPath", null) as string
+        ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "com.epicgames.eglv2");
+
     /// <summary>Launcher novo (com.epicgames.eglv2): installations.jsonl é um histórico; vale a última linha de cada instalação.</summary>
     static List<Game> ScanNewLauncher()
     {
         var result = new List<Game>();
-        var dir = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Epic Games\EpicGamesLauncher", "AppDataPath", null) as string
-                  ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "com.epicgames.eglv2");
+        var dir = NewLauncherDir;
         var file = Path.Combine(dir, "installations.jsonl");
         if (!File.Exists(file)) return result;
 
@@ -84,6 +87,7 @@ public static class EpicScanner
                 ExePath = exe == "" ? null : Path.Combine(installDir, exe.Replace('/', '\\')),
                 LocalCover = FolderScanner.FindCover(installDir),
                 RemoteCoverUrl = tall == "" ? null : tall,
+                Installing = e.TryGetProperty("complete", out var comp) && comp.ValueKind == JsonValueKind.False,
                 LastPlayed = lp,
                 InstalledAt = Directory.GetCreationTime(installDir),
             });
@@ -281,11 +285,16 @@ public static class FolderScanner
     /// <summary>"Stardew.Valley.v1.5.6H3" → "Stardew Valley".</summary>
     public static string CleanName(string n)
     {
+        const RegexOptions I = RegexOptions.IgnoreCase;
         var s = n;
         s = Regex.Replace(s, @"-[A-Z0-9]{3,}$", "");                                              // -GRUPO
-        s = Regex.Replace(s, @"(^|[\s._\-])(v|ver|version)[\s.]?\d[\w.\-]*", "", RegexOptions.IgnoreCase); // v1.5.6
-        s = Regex.Replace(s, @"(^|[\s._\-])Build[\s.]?\d+", "", RegexOptions.IgnoreCase);
-        if (!s.Contains(' ')) s = Regex.Replace(s, @"[._]+", " ");
+        for (var i = 0; i < 3; i++)                                                               // -pc, _win64...
+            s = Regex.Replace(s, @"[\s._\-](pc|win(64|32)?|windows|x64|x86|portable|repack|gog)$", "", I);
+        s = Regex.Replace(s, @"(^|[\s._\-])(v|ver|version)[\s.]?\d[\w.\-]*", "", I);              // v1.5.6
+        s = Regex.Replace(s, @"(^|[\s._\-])Build[\s.]?\d+", "", I);
+        s = Regex.Replace(s, @"[\s._\-]\d+([._\-]\d+)+[a-z]?$", "", I);                           // 0-20-15, 1.8E
+        if (!s.Contains(' ')) s = Regex.Replace(s, @"[._\-]+", " ");
+        if (!s.Contains(' ')) s = Regex.Replace(s, @"(?<=[a-z])(?=[A-Z])", " ");                   // SummertimeSaga
         s = Regex.Replace(s, @"\b(Repack|GOG|Portable|DRM\s*Free|MULTi\d+|Deluxe Edition Repack|x64|x86)\b", "", RegexOptions.IgnoreCase);
         s = Regex.Replace(s, @"[\[\(][^\]\)]*[\]\)]", "");
         s = Regex.Replace(s, @"\s{2,}", " ").Trim(' ', '-', '_', '.');
@@ -345,12 +354,13 @@ public static class FolderScanner
         }
     }
 
-    static Game FromDir(string d, string source, string idPrefix) => new()
+    static Game FromDir(string d, string source, string idPrefix, string? group = null) => new()
     {
         Id = idPrefix + d.ToLowerInvariant(),
         Name = CleanName(Path.GetFileName(d.TrimEnd('\\'))),
         Source = source,
         InstallDir = d,
+        Group = group,
         LocalCover = FindCover(d),
         InstalledAt = Directory.GetCreationTime(d),
     };
@@ -364,7 +374,7 @@ public static class FolderScanner
             // A própria pasta escolhida pode ser um jogo.
             if (LooksLikeGame(root)) found.Add(root);
             else Walk(root, 1, found);
-            result.AddRange(found.Select(d => FromDir(d, "Pasta", "pasta:")));
+            result.AddRange(found.Select(d => FromDir(d, "Pasta", "pasta:", root)));
         }
 
         foreach (var p in cfg.SingleGames)

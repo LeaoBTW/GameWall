@@ -32,20 +32,32 @@ public static class SteamScanner
         return d;
     }
 
-    public static List<Game> Scan()
+    /// <summary>Pastas steamapps de todas as bibliotecas (para vigiar mudanças).</summary>
+    public static List<string> LibraryAppsDirs()
     {
-        var result = new List<Game>();
         var steam = FindSteamPath();
-        if (steam == null) return result;
+        if (steam == null) return new();
+        return Libraries(steam).Select(l => Path.Combine(l, "steamapps")).Where(Directory.Exists).ToList();
+    }
 
+    static List<string> Libraries(string steam)
+    {
         var libs = new List<string> { steam };
         var vdf = Path.Combine(steam, "steamapps", "libraryfolders.vdf");
         if (File.Exists(vdf))
             foreach (Match m in Pair.Matches(File.ReadAllText(vdf)))
                 if (m.Groups[1].Value.Equals("path", StringComparison.OrdinalIgnoreCase))
                     libs.Add(Unescape(m.Groups[2].Value));
+        return libs.Select(l => Path.GetFullPath(l).TrimEnd('\\')).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
 
-        foreach (var lib in libs.Select(l => Path.GetFullPath(l).TrimEnd('\\')).Distinct(StringComparer.OrdinalIgnoreCase))
+    public static List<Game> Scan()
+    {
+        var result = new List<Game>();
+        var steam = FindSteamPath();
+        if (steam == null) return result;
+
+        foreach (var lib in Libraries(steam))
         {
             var apps = Path.Combine(lib, "steamapps");
             if (!Directory.Exists(apps)) continue;
@@ -62,6 +74,14 @@ public static class SteamScanner
                         last = DateTimeOffset.FromUnixTimeSeconds(secs).LocalDateTime;
 
                     d.TryGetValue("installdir", out var installDir);
+
+                    // StateFlags: 4 = instalado; 1024 = atualização/download rodando agora.
+                    var flags = d.TryGetValue("StateFlags", out var sf) && int.TryParse(sf, out var f) ? f : 4;
+                    var installing = (flags & 4) == 0 || (flags & 1024) != 0;
+                    double? progress = null;
+                    if (installing && d.TryGetValue("BytesToDownload", out var tb) && long.TryParse(tb, out var total) && total > 0
+                        && d.TryGetValue("BytesDownloaded", out var db) && long.TryParse(db, out var done))
+                        progress = Math.Clamp(done / (double)total, 0, 1);
                     result.Add(new Game
                     {
                         Id = "steam:" + id,
@@ -70,6 +90,8 @@ public static class SteamScanner
                         SteamAppId = id,
                         InstallDir = installDir == null ? null : Path.Combine(apps, "common", installDir),
                         LocalCover = FindLocalCover(steam, id),
+                        Installing = installing,
+                        Progress = progress,
                         LastPlayed = last,
                         InstalledAt = File.GetCreationTime(acf),
                     });

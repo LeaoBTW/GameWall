@@ -131,7 +131,7 @@ public sealed class SettingsForm : Form
 
     static string CoverLabel(CoverKind k) => k switch
     {
-        CoverKind.Propria => "própria", CoverKind.Local => "local", CoverKind.Baixada => "baixada", _ => "sem capa",
+        CoverKind.Propria => "própria", CoverKind.Local => "local", CoverKind.Baixada => "baixada", CoverKind.Icone => "ícone", _ => "sem capa",
     };
 
     string LaunchLabel(Game g)
@@ -173,31 +173,54 @@ public sealed class SettingsForm : Form
                 Launch = LaunchLabel(g),
                 CustomExe = Cfg.CustomExes.ContainsKey(g.Id),
                 CustomCover = Cfg.CustomCovers.ContainsKey(g.Id),
+                Group = g.Group ?? (g.Source == "Avulso" ? "avulso" : null),
+                g.Installing,
+                g.Progress,
             }),
         });
     }
 
-    void RenderPreview()
+    bool previewBusy, previewAgain;
+
+    /// <summary>Desenha a prévia em segundo plano, para a janela não travar.</summary>
+    async void RenderPreview()
     {
-        var screen = Screen.PrimaryScreen!;
-        var b = screen.Bounds;
-        var work = new Rectangle(screen.WorkingArea.X - b.X, screen.WorkingArea.Y - b.Y, screen.WorkingArea.Width, screen.WorkingArea.Height);
-        var r = Renderer.Render(Library.Visible(Cfg, app.Games), Cfg, b.Size, work, app.Cache);
-        using (r.Image)
-        using (var ms = new MemoryStream())
+        if (previewBusy) { previewAgain = true; return; }
+        previewBusy = true;
+        try
         {
-            r.Image.Save(ms, ImageFormat.Jpeg);
-            previewJpg = ms.ToArray();
+            do
+            {
+                previewAgain = false;
+                var screen = Screen.PrimaryScreen!;
+                var b = screen.Bounds;
+                var work = new Rectangle(screen.WorkingArea.X - b.X, screen.WorkingArea.Y - b.Y, screen.WorkingArea.Width, screen.WorkingArea.Height);
+                var visible = Library.Visible(Cfg, app.Games);
+                var (jpg, shown, total) = await Task.Run(() =>
+                {
+                    var r = Renderer.Render(visible, Cfg, b.Size, work, app.Cache);
+                    using (r.Image)
+                    using (var ms = new MemoryStream())
+                    {
+                        r.Image.Save(ms, ImageFormat.Jpeg);
+                        return (ms.ToArray(), r.Cards.Count, r.Total);
+                    }
+                });
+                if (IsDisposed) return;
+                previewJpg = jpg;
+                Post(new
+                {
+                    type = "preview",
+                    url = $"{Host}previa.jpg?v={++previewVersion}",
+                    shown,
+                    total,
+                    width = b.Width,
+                    height = b.Height,
+                });
+            } while (previewAgain);
         }
-        Post(new
-        {
-            type = "preview",
-            url = $"{Host}previa.jpg?v={++previewVersion}",
-            shown = r.Cards.Count,
-            total = r.Total,
-            width = b.Width,
-            height = b.Height,
-        });
+        catch { }
+        finally { previewBusy = false; }
     }
 
     void Changed(bool apply = true)

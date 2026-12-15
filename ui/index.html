@@ -124,6 +124,32 @@
   .game:hover .eye, .game:hover .more, .game.hidden .eye { opacity: 1; }
   .game svg { width: 16px; height: 16px; }
 
+  .game.downloading .art img { filter: grayscale(1) brightness(.6); }
+  .game .dl { position: absolute; left: 0; right: 0; top: 0; aspect-ratio: 2/3; display: flex; flex-direction: column; justify-content: flex-end;
+    padding: 12px; gap: 6px; pointer-events: none; }
+  .game .dl span { font-size: 12px; font-weight: 700; text-align: center; text-shadow: 0 1px 4px #000; }
+  .game .dl i { display: block; height: 4px; border-radius: 4px; background: rgba(255,255,255,.25); overflow: hidden; }
+  .game .dl i b { display: block; height: 100%; background: #fff; }
+
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 18px; overflow-x: auto; }
+  .tabs button { border: 0; background: none; padding: 10px 14px; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent;
+    margin-bottom: -1px; white-space: nowrap; display: flex; gap: 8px; align-items: center; }
+  .tabs button:hover { color: var(--text); }
+  .tabs button.on { color: var(--text); border-bottom-color: var(--accent); }
+  .tabs button small { font-size: 11px; color: var(--faint); background: var(--panel2); border-radius: 10px; padding: 0 7px; }
+  .tabs button svg { width: 15px; height: 15px; }
+
+  .folder { cursor: pointer; }
+  .folder .chev { width: 16px; height: 16px; color: var(--muted); transition: transform .15s; }
+  .folder.open .chev { transform: rotate(90deg); }
+  .folder-games { display: none; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 10px; padding: 4px 6px 10px 42px; }
+  .folder-games.open { display: grid; }
+  .folder-games div { text-align: center; font-size: 11px; color: var(--muted); }
+  .folder-games .mini { aspect-ratio: 2/3; border-radius: 6px; overflow: hidden; background: linear-gradient(135deg, #2b3042, #1a1d27);
+    display: flex; align-items: center; justify-content: center; padding: 4px; font-size: 10px; color: #c9cddb; margin-bottom: 4px; }
+  .folder-games .mini img { width: 100%; height: 100%; object-fit: cover; }
+  .folder-games .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
   .menu { position: fixed; z-index: 50; background: #1d212c; border: 1px solid var(--line2); border-radius: 10px; padding: 6px; min-width: 210px;
     box-shadow: 0 12px 40px rgba(0,0,0,.5); display: none; }
   .menu.on { display: block; animation: fade .12s; }
@@ -182,6 +208,7 @@
   <symbol id="i-dots" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g></symbol>
   <symbol id="i-folder" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
   <symbol id="i-exe" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8h18M7 13l2 2-2 2M11 17h4"/></g></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="m9 6 6 6-6 6"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M6 6l12 12M18 6 6 18"/></symbol>
 </svg>
 
@@ -264,12 +291,12 @@
     <section class="page" id="p-jogos">
       <h2>Jogos</h2>
       <p class="sub">Clique numa capa para mostrar ou esconder do mural. Use <b>⋯</b> para renomear, trocar a capa ou escolher como abrir.</p>
+      <div class="tabs" id="tabs"></div>
       <div class="toolbar">
         <input type="text" id="search" placeholder="Procurar jogo">
         <div class="seg" id="filter">
           <button data-f="all" class="on">Todos</button><button data-f="shown">No mural</button><button data-f="hidden">Escondidos</button>
         </div>
-        <select id="srcFilter" style="min-width:140px"><option value="">Todas as origens</option></select>
         <span class="count" id="count"></span>
         <button class="btn small" id="btnShowAll">Mostrar todos</button>
         <button class="btn small" id="btnHideAll">Esconder todos</button>
@@ -400,48 +427,87 @@ function renderLibs() {
     $(`[data-count="${src}"]`).textContent = n === 1 ? '1 jogo' : n + ' jogos';
   }
   const box = $('#folders'); box.replaceChildren();
-  const items = [...S.folders.map(p => ({ p, k: 'Pasta com jogos', i: 'i-folder' })), ...S.singles.map(p => ({ p, k: 'Jogo avulso', i: 'i-exe' }))];
+  const items = [...S.folders.map(p => ({ p, folder: true })), ...S.singles.map(p => ({ p, folder: false }))];
   if (!items.length) box.append(el('div', 'empty', 'Nenhuma pasta adicionada.'));
   for (const it of items) {
-    const row = el('div', 'folder');
-    const n = S.games.filter(g => (g.source === 'Pasta' || g.source === 'Avulso') && g.id.slice(g.id.indexOf(':') + 1).startsWith(it.p.toLowerCase())).length;
-    const txt = el('div', 'p'); txt.append(el('div', null, it.p), el('div', 'k', it.k + (it.k === 'Pasta com jogos' ? ` · ${n} ${n === 1 ? 'jogo' : 'jogos'}` : '')));
+    const games = it.folder ? S.games.filter(g => g.group === it.p) : S.games.filter(g => g.id === 'jogo:' + it.p.toLowerCase());
+    const row = el('div', 'folder' + (openFolders.has(it.p) ? ' open' : ''));
+    const txt = el('div', 'p');
+    txt.append(el('div', null, it.p), el('div', 'k', it.folder ? `Pasta com jogos · ${games.length} ${games.length === 1 ? 'jogo' : 'jogos'}` : 'Jogo avulso'));
     const rm = el('button', 'btn small ghost'); rm.title = 'Remover'; rm.append(icon('i-x'));
     rm.querySelector('svg').style.cssText = 'width:16px;height:16px';
-    rm.onclick = () => send('removeSource', { path: it.p });
-    row.append(icon(it.i), txt, rm);
+    rm.onclick = e => { e.stopPropagation(); send('removeSource', { path: it.p }); };
+    const chev = icon('i-chev'); chev.classList.add('chev');
+    row.append(it.folder ? chev : el('span', null), icon(it.folder ? 'i-folder' : 'i-exe'), txt, rm);
     box.append(row);
+    if (!it.folder) continue;
+
+    const list = el('div', 'folder-games' + (openFolders.has(it.p) ? ' open' : ''));
+    for (const g of games) {
+      const cell = el('div');
+      const mini = el('div', 'mini');
+      if (g.cover) { const img = new Image(); img.loading = 'lazy'; img.src = g.cover; mini.append(img); } else mini.textContent = g.name;
+      cell.append(mini, el('div', 'nm', g.name));
+      cell.title = g.name;
+      list.append(cell);
+    }
+    if (!games.length) list.append(el('div', 'empty', 'Nenhum jogo encontrado nesta pasta.'));
+    box.append(list);
+    row.onclick = () => {
+      if (openFolders.has(it.p)) openFolders.delete(it.p); else openFolders.add(it.p);
+      row.classList.toggle('open'); list.classList.toggle('open');
+    };
   }
 }
+const openFolders = new Set();
 $('#btnAddFolder').onclick = () => send('addFolder');
 $('#btnAddExe').onclick = () => send('addExe');
 
 // jogos
 $('#search').oninput = renderGames;
-$('#srcFilter').onchange = renderGames;
+let tab = 'all';
 $$('#filter button').forEach(b => b.onclick = () => { filter = b.dataset.f; $$('#filter button').forEach(x => x.classList.toggle('on', x === b)); renderGames(); });
 $('#btnShowAll').onclick = () => send('showAll');
 $('#btnHideAll').onclick = () => send('hideAll');
 
+// Abas: Todos, cada loja e cada pasta adicionada (com os jogos dela).
+function tabList() {
+  const tabs = [{ key: 'all', label: 'Todos', test: () => true }];
+  for (const s of ['Steam', 'Epic', 'Xbox']) tabs.push({ key: 's:' + s, label: s === 'Epic' ? 'Epic Games' : s, test: g => g.source === s });
+  for (const p of S.folders) tabs.push({ key: 'f:' + p, label: p.split(/[\\/]/).filter(Boolean).pop() || p, title: p, folder: true, test: g => g.group === p });
+  tabs.push({ key: 'avulso', label: 'Avulsos', test: g => g.group === 'avulso' });
+  return tabs.filter(t => t.key === 'all' || t.key.startsWith('f:') || S.games.some(t.test));
+}
+
+function renderTabs(tabs) {
+  if (!tabs.some(t => t.key === tab)) tab = 'all';
+  const box = $('#tabs'); box.replaceChildren();
+  for (const t of tabs) {
+    const b = el('button', t.key === tab ? 'on' : '');
+    if (t.folder) b.append(icon('i-folder'));
+    b.append(t.label, el('small', null, String(S.games.filter(t.test).length)));
+    if (t.title) b.title = t.title;
+    b.onclick = () => { tab = t.key; renderGames(); };
+    box.append(b);
+  }
+}
+
 function renderGames() {
-  const sources = [...new Set(S.games.map(g => g.source))];
-  const sf = $('#srcFilter'), cur = sf.value;
-  sf.replaceChildren(el('option', null, 'Todas as origens'));
-  sf.firstChild.value = '';
-  for (const s of sources) { const o = el('option', null, s); o.value = s; sf.append(o); }
-  sf.value = sources.includes(cur) ? cur : '';
+  const tabs = tabList();
+  renderTabs(tabs);
+  const current = tabs.find(t => t.key === tab);
 
   const q = $('#search').value.trim().toLowerCase();
   const list = S.games.filter(g =>
+    current.test(g) &&
     (!q || g.name.toLowerCase().includes(q)) &&
-    (!sf.value || g.source === sf.value) &&
     (filter === 'all' || (filter === 'hidden') === g.hidden));
   const shown = S.games.filter(g => !g.hidden).length;
   $('#count').textContent = `${shown} de ${S.games.length} no mural`;
 
   const grid = $('#grid'); grid.replaceChildren();
   for (const g of list) {
-    const card = el('div', 'game' + (g.hidden ? ' hidden' : ''));
+    const card = el('div', 'game' + (g.hidden ? ' hidden' : '') + (g.installing ? ' downloading' : ''));
     const art = el('div', 'art');
     if (g.cover) { const img = new Image(); img.loading = 'lazy'; img.src = g.cover; art.append(img); } else art.textContent = g.name;
     const meta = el('div', 'meta');
@@ -453,6 +519,12 @@ function renderGames() {
     card.onclick = () => send('toggle', { id: g.id });
     card.title = g.hidden ? 'Escondido — clique para mostrar no mural' : 'No mural — clique para esconder';
     card.append(art, meta, eye, more);
+    if (g.installing) {
+      const dl = el('div', 'dl');
+      dl.append(el('span', null, g.progress != null ? `Baixando ${Math.round(g.progress * 100)}%` : 'Baixando…'));
+      const bar = el('i'); const fill = el('b'); fill.style.width = ((g.progress ?? 0) * 100) + '%'; bar.append(fill); dl.append(bar);
+      card.append(dl);
+    }
     grid.append(card);
   }
 }

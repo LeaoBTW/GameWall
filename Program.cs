@@ -30,7 +30,7 @@ static class Program
     {
         var cfg = AppConfig.Load();
         cfg.GameFolders.AddRange(extraFolders); // só para o teste, não é salvo
-        var games = Library.LoadAsync(cfg).GetAwaiter().GetResult();
+        var games = Library.LoadAsync(cfg, null, true).GetAwaiter().GetResult();
         var visible = Library.Visible(cfg, games);
         var screen = Screen.PrimaryScreen!;
         var work = new Rectangle(screen.WorkingArea.X - screen.Bounds.X, screen.WorkingArea.Y - screen.Bounds.Y,

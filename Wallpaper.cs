@@ -52,7 +52,7 @@ public static class Wallpaper
                 var bounds = Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom);
                 if (bounds.Width <= 0 || bounds.Height <= 0) continue; // monitor desligado
 
-                var path = RenderMonitor(cfg, games, cache, bounds, $"mural-{i}-{stamp}.png", hits, gears);
+                var path = RenderMonitor(cfg, games, cache, bounds, $"mural-{i}-{stamp}.bmp", hits, gears);
                 dw.SetWallpaper(id, path);
                 written.Add(path);
             }
@@ -64,12 +64,12 @@ public static class Wallpaper
             hits.Clear();
             gears.Clear();
             var screen = Screen.PrimaryScreen!;
-            var path = RenderMonitor(cfg, games, cache, screen.Bounds, $"mural-{stamp}.png", hits, gears);
+            var path = RenderMonitor(cfg, games, cache, screen.Bounds, $"mural-{stamp}.bmp", hits, gears);
             SystemParametersInfo(0x0014 /*SPI_SETDESKWALLPAPER*/, 0, path, 0x01 | 0x02);
             written.Add(path);
         }
 
-        foreach (var old in Directory.EnumerateFiles(AppPaths.Wallpapers, "mural-*.png"))
+        foreach (var old in Directory.EnumerateFiles(AppPaths.Wallpapers, "mural-*.*"))
             if (!written.Contains(old, StringComparer.OrdinalIgnoreCase))
                 try { File.Delete(old); } catch { }
 
@@ -87,7 +87,7 @@ public static class Wallpaper
         var result = Renderer.Render(games, cfg, bounds.Size, work, cache, primary);
         if (result.Gear is { } gr) gears.Add(new Rectangle(gr.X + bounds.X, gr.Y + bounds.Y, gr.Width, gr.Height));
         var path = Path.Combine(AppPaths.Wallpapers, file);
-        using (result.Image) result.Image.Save(path, ImageFormat.Png);
+        using (result.Image) result.Image.Save(path, ImageFormat.Bmp);
 
         foreach (var c in result.Cards)
             hits.Add(c with { Bounds = new Rectangle(c.Bounds.X + bounds.X, c.Bounds.Y + bounds.Y, c.Bounds.Width, c.Bounds.Height) });

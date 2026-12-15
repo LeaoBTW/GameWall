@@ -11,6 +11,11 @@ public sealed class CoverCache : IDisposable
 
     public Image? Get(string? path, int maxWidth = 400)
     {
+        lock (items) return GetCore(path, maxWidth);
+    }
+
+    Image? GetCore(string? path, int maxWidth)
+    {
         if (path == null) return null;
         var key = path + "|" + maxWidth;
         if (items.TryGetValue(key, out var img)) return img;
@@ -38,6 +43,11 @@ public sealed class CoverCache : IDisposable
     public void Forget(string? path)
     {
         if (path == null) return;
+        lock (items) ForgetCore(path);
+    }
+
+    void ForgetCore(string path)
+    {
         foreach (var k in items.Keys.Where(k => k.StartsWith(path + "|", StringComparison.OrdinalIgnoreCase)).ToList())
         {
             items[k]?.Dispose();
@@ -75,10 +85,13 @@ public static class Renderer
 
     /// <param name="size">Tamanho do monitor em pixels.</param>
     /// <param name="work">Área útil (sem a barra de tarefas), relativa ao monitor.</param>
+    // Imagens do GDI+ não podem ser desenhadas por duas threads ao mesmo tempo: um desenho por vez.
+    static readonly object RenderLock = new();
+
     public static RenderResult Render(IReadOnlyList<Game> games, AppConfig cfg, Size size, Rectangle work, CoverCache cache, bool drawGear = true)
     {
-        var result = RenderCore(games, cfg, size, work, cache, drawGear ? cfg.Gear : GearCorner.Nenhum);
-        return result;
+        lock (RenderLock)
+            return RenderCore(games, cfg, size, work, cache, drawGear ? cfg.Gear : GearCorner.Nenhum);
     }
 
     static RenderResult RenderCore(IReadOnlyList<Game> games, AppConfig cfg, Size size, Rectangle work, CoverCache cache, GearCorner gearCorner)
@@ -216,8 +229,9 @@ public static class Renderer
             var coverH = (int)Math.Round(r.Width * CoverRatio);
             var coverRect = new Rectangle(0, 0, r.Width, coverH);
             var cover = cache.Get(game.CoverPath);
-            if (cover != null) DrawFill(cg, cover, coverRect);
+            if (cover != null) DrawFill(cg, cover, coverRect, game.Installing);
             else DrawPlaceholder(cg, game.DisplayName, coverRect);
+            if (game.Installing) DrawInstalling(cg, game, coverRect);
 
             if (names)
             {
@@ -255,8 +269,37 @@ public static class Renderer
         g.DrawString(name, font, Brushes.White, new RectangleF(r.X + pad, r.Y + pad, r.Width - 2 * pad, r.Height - 2 * pad), sf);
     }
 
+    /// <summary>Jogo ainda baixando: escurece a capa e mostra "Baixando" com a barra de progresso.</summary>
+    static void DrawInstalling(Graphics g, Game game, Rectangle r)
+    {
+        using (var dark = new SolidBrush(Color.FromArgb(110, 0, 0, 0))) g.FillRectangle(dark, r);
+
+        var pad = r.Width * 0.08f;
+        var barH = Math.Max(3f, r.Width * 0.035f);
+        var barY = r.Bottom - pad - barH;
+        var text = game.Progress is { } p ? $"Baixando {p * 100:0}%" : "Baixando…";
+        using var font = new Font("Segoe UI", Math.Max(9f, r.Width * 0.085f), FontStyle.Bold, GraphicsUnit.Pixel);
+        using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Far };
+        g.DrawString(text, font, Brushes.White, new RectangleF(r.X, r.Y, r.Width, barY - barH), sf);
+
+        using (var track = new SolidBrush(Color.FromArgb(90, 255, 255, 255)))
+            g.FillRectangle(track, r.X + pad, barY, r.Width - 2 * pad, barH);
+        if (game.Progress is { } prog)
+            using (var fill = new SolidBrush(Color.White))
+                g.FillRectangle(fill, r.X + pad, barY, (float)((r.Width - 2 * pad) * prog), barH);
+    }
+
+    static readonly ColorMatrix Gray = new(new[]
+    {
+        new[] { .30f, .30f, .30f, 0, 0 },
+        new[] { .59f, .59f, .59f, 0, 0 },
+        new[] { .11f, .11f, .11f, 0, 0 },
+        new[] { 0f, 0, 0, 1, 0 },
+        new[] { 0f, 0, 0, 0, 1 },
+    });
+
     /// <summary>Desenha a imagem preenchendo o retângulo, cortando as sobras do centro.</summary>
-    public static void DrawFill(Graphics g, Image img, Rectangle dest)
+    public static void DrawFill(Graphics g, Image img, Rectangle dest, bool grayscale = false)
     {
         float srcA = img.Width / (float)img.Height, dstA = dest.Width / (float)dest.Height;
         float sx = 0, sy = 0, sw = img.Width, sh = img.Height;
@@ -264,6 +307,7 @@ public static class Renderer
         else { sh = img.Width / dstA; sy = (img.Height - sh) / 2; }
         using var attr = new ImageAttributes();
         attr.SetWrapMode(WrapMode.TileFlipXY);
+        if (grayscale) attr.SetColorMatrix(Gray);
         g.DrawImage(img, dest, sx, sy, sw, sh, GraphicsUnit.Pixel, attr);
     }
 
