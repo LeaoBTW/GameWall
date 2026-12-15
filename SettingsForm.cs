@@ -161,10 +161,11 @@ public sealed class SettingsForm : Form
                 ["MarginLeft"] = Cfg.MarginLeft, ["MarginTop"] = Cfg.MarginTop, ["MarginRight"] = Cfg.MarginRight, ["MarginBottom"] = Cfg.MarginBottom,
                 ["Sort"] = Cfg.Sort.ToString(), ["Gear"] = Cfg.Gear.ToString(), ["DoubleClickToLaunch"] = Cfg.DoubleClickToLaunch,
                 ["Startup"] = IsStartupEnabled(),
-                ["Style"] = Cfg.Style.ToString(), ["ActiveTab"] = Cfg.ActiveTab, ["Theme"] = Cfg.Theme.ToString(),
+                ["Style"] = Cfg.Style.ToString(), ["ActiveTab"] = Cfg.ActiveTab, ["Theme"] = Cfg.Theme.ToString(), ["CardStyle"] = Cfg.CardStyle.ToString(), ["AllTabIndex"] = Cfg.AllTabIndex,
             },
             collections = Cfg.Collections.Select(c => new { c.Name, Games = c.Games }),
-            themes = ThemeSpec.All.Select(t => new { id = t.Id.ToString(), t.Name, t.Description, t.Background, t.Label, t.Text, style = t.LabelStyle.ToString(), t.Radius, t.Gradient, t.Tint }),
+            themes = ThemeSpec.All.Select(t => new { id = t.Id.ToString(), t.Name, t.Description, t.Background, t.Label, t.Text, style = CardSpec.Of(t.Card).LabelStyle.ToString(), CardSpec.Of(t.Card).Radius, t.Gradient, t.Tint }),
+            cards = CardSpec.All.Select(c => new { id = c.Id.ToString(), c.Name, c.Description, style = c.LabelStyle.ToString(), c.Radius }),
             screens = Screen.AllScreens.Select((s, i) => new { id = s.DeviceName, n = i + 1, x = s.Bounds.X, y = s.Bounds.Y, w = s.Bounds.Width, h = s.Bounds.Height, primary = s.Primary, on = Cfg.MonitorEnabled(s) }),
             folders = Cfg.GameFolders,
             singles = Cfg.SingleGames,
@@ -345,10 +346,33 @@ public sealed class SettingsForm : Form
                 break;
             }
             case "deleteFolder":
-                Cfg.Collections.RemoveAll(x => x.Name == Str("name"));
-                if (!Cfg.Collections.Any(x => x.Name == Cfg.ActiveTab)) Cfg.ActiveTab = "";
+            {
+                var idx = Cfg.Collections.FindIndex(x => x.Name == Str("name"));
+                if (idx >= 0)
+                {
+                    Cfg.Collections.RemoveAt(idx);
+                    if (idx < Cfg.AllTabIndex) Cfg.AllTabIndex--;
+                    Cfg.AllTabIndex = Math.Clamp(Cfg.AllTabIndex, 0, Cfg.Collections.Count);
+                }
+                if (!Cfg.Collections.Any(x => x.Name == Cfg.ActiveTab)) Cfg.ActiveTab = Renderer.DefaultTab(Cfg);
                 Changed(); SendState();
                 break;
+            }
+            case "orderTabs":
+            {
+                // ordem completa das abas, com "" no lugar de "Todos"; a primeira vira a aba padrão
+                if (!m.TryGetProperty("order", out var arr) || arr.ValueKind != JsonValueKind.Array) break;
+                var order = arr.EnumerateArray().Select(v => v.GetString() ?? "").ToList();
+                var byName = Cfg.Collections.ToDictionary(c => c.Name);
+                var newList = order.Where(byName.ContainsKey).Select(n => byName[n]).ToList();
+                newList.AddRange(Cfg.Collections.Where(c => !newList.Contains(c))); // nenhuma pasta se perde
+                Cfg.Collections = newList;
+                var all = order.Where(n => n == "" || byName.ContainsKey(n)).ToList().IndexOf("");
+                Cfg.AllTabIndex = all < 0 ? 0 : all;
+                Cfg.ActiveTab = Renderer.DefaultTab(Cfg);
+                Changed(); SendState();
+                break;
+            }
             case "moveFolder":
             {
                 var i = Cfg.Collections.FindIndex(x => x.Name == Str("name"));
@@ -393,7 +417,8 @@ public sealed class SettingsForm : Form
             case "MarginBottom": Cfg.MarginBottom = Math.Clamp(I(), 0, 3000); break;
             case "Sort": if (Enum.TryParse<SortMode>(S(), out var so)) Cfg.Sort = so; break;
             case "Gear": if (Enum.TryParse<GearCorner>(S(), out var gc)) Cfg.Gear = gc; break;
-            case "Style": if (Enum.TryParse<WallStyle>(S(), out var st)) Cfg.Style = st; break;
+            case "Style": if (Enum.TryParse<WallStyle>(S(), out var st)) { Cfg.Style = st; Cfg.ActiveTab = Renderer.DefaultTab(Cfg); } break;
+            case "CardStyle": if (Enum.TryParse<CardStyle>(S(), out var cs)) Cfg.CardStyle = cs; SendState(); break;
             case "ActiveTab": Cfg.ActiveTab = S(); break;
             case "DoubleClickToLaunch": Cfg.DoubleClickToLaunch = B(); break;
             case "Startup": SetStartup(B()); SendState(); return;

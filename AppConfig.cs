@@ -55,6 +55,9 @@ public class AppConfig
     public SortMode Sort { get; set; } = SortMode.UltimoJogado;
     public WallStyle Style { get; set; } = WallStyle.Minimalista;
     public Theme Theme { get; set; } = Theme.Padrao;
+    public CardStyle CardStyle { get; set; } = CardStyle.Padrao;
+    /// <summary>Posição da aba "Todos" entre as pastas (0 = primeira). A primeira aba é a que o mural mostra ao abrir.</summary>
+    public int AllTabIndex { get; set; } = 0;
     /// <summary>Monitores sem mural (nome do dispositivo, ex.: \\.\DISPLAY2).</summary>
     public List<string> DisabledMonitors { get; set; } = new();
     /// <summary>Papel de parede que cada monitor tinha antes do mural (para devolver quando ele é desligado).</summary>
@@ -67,6 +70,7 @@ public class AppConfig
     {
         var s = ThemeSpec.Of(t);
         Theme = t;
+        CardStyle = s.Card;
         BackgroundColor = s.Background;
         LabelColor = s.Label;
         TextColor = s.Text;

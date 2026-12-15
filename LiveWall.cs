@@ -140,6 +140,7 @@ sealed class WallWindow : Form
     int version;
     int hovered = -1;
     Theme theme;
+    CardStyle card;
 
     public WallWindow(Screen screen)
     {
@@ -238,13 +239,14 @@ sealed class WallWindow : Form
     }
 
     /// <summary>Troca o conteúdo (já desenhado e codificado em segundo plano).</summary>
-    public void SetContent(WallLayout newLayout, byte[] background, List<byte[]> cards, Theme newTheme)
+    public void SetContent(WallLayout newLayout, byte[] background, List<byte[]> cards, Theme newTheme, CardStyle newCard)
     {
         var old = layout;
         layout = newLayout;
         bgPng = background;
         cardPngs = cards;
         theme = newTheme;
+        card = newCard;
         hovered = -1;
         version++;
         old?.Dispose();
@@ -254,7 +256,7 @@ sealed class WallWindow : Form
     void PostContent()
     {
         if (!pageReady || core == null || layout == null) return;
-        var spec = ThemeSpec.Of(theme);
+        var spec = CardSpec.Of(card);
         float radius(int w) => Math.Max(1.5f, w * spec.Radius);
         var msg = new
         {
@@ -263,6 +265,7 @@ sealed class WallWindow : Form
             scale = layout.Scale,
             debug = Debug,
             theme = theme.ToString(),
+            card = card.ToString(),
             cards = layout.Cards.Select((c, i) => new
             {
                 x = c.Bounds.X, y = c.Bounds.Y, w = c.Bounds.Width, h = c.Bounds.Height,
@@ -322,7 +325,7 @@ sealed class LiveWall : IDisposable
     public bool Active => windows.Count > 0 && windows.All(w => w.Attached && !w.IsDisposed);
 
     static string CardKey(Game g, Size s, AppConfig cfg) =>
-        $"{g.Id}|{s.Width}x{s.Height}|{g.CoverPath}|{g.DisplayName}|{g.Installing}|{(g.Progress is { } p ? (int)(p * 100) : -1)}|{cfg.LabelColor}|{cfg.TextColor}|{cfg.ShowNames}|{cfg.Theme}";
+        $"{g.Id}|{s.Width}x{s.Height}|{g.CoverPath}|{g.DisplayName}|{g.Installing}|{(g.Progress is { } p ? (int)(p * 100) : -1)}|{cfg.LabelColor}|{cfg.TextColor}|{cfg.ShowNames}|{cfg.Theme}|{cfg.CardStyle}";
 
     async Task EnsureWindowsAsync(AppConfig cfg)
     {
@@ -396,7 +399,7 @@ sealed class LiveWall : IDisposable
         });
 
         foreach (var (w, layout, bg, cards) in results.list)
-            if (!w.IsDisposed) w.SetContent(layout, bg, cards, cfg.Theme); else layout.Dispose();
+            if (!w.IsDisposed) w.SetContent(layout, bg, cards, cfg.Theme, cfg.CardStyle); else layout.Dispose();
 
         lock (cardCache)
             foreach (var k in cardCache.Keys.Where(k => !results.used.Contains(k)).ToList())

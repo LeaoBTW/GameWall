@@ -60,15 +60,49 @@ public sealed class TrayApp : ApplicationContext
 
         ThreadPool.RegisterWaitForSingleObject(openSignal, (_, _) => ui.BeginInvoke(OpenSettings), null, -1, false);
 
+        // Downloads da Steam: o progresso não dispara nenhum aviso de arquivo, então confere de tempos em tempos.
+        progressTimer.Tick += async (_, _) => await UpdateDownloadsAsync();
+        progressTimer.Start();
+
+        // Ao abrir, o mural começa na primeira aba (Todos ou a primeira pasta, conforme a ordem escolhida).
+        Config.ActiveTab = Renderer.DefaultTab(Config);
+
         if (openSettings) OpenSettings();
         _ = RefreshAsync(false);
+    }
+
+    readonly System.Windows.Forms.Timer progressTimer = new() { Interval = 10000 };
+
+    async Task UpdateDownloadsAsync()
+    {
+        var downloading = Games.Where(g => g.Installing && g.SteamAppId != null && g.InstallDir != null).ToList();
+        if (downloading.Count == 0 || loading) return;
+        var steam = SteamScanner.FindSteamPath();
+        if (steam == null) return;
+        var changed = await Task.Run(() =>
+        {
+            var any = false;
+            foreach (var g in downloading)
+            {
+                var apps = Path.GetDirectoryName(Path.GetDirectoryName(g.InstallDir))!; // ...\steamapps\common\X → ...\steamapps
+                var p = SteamDownload.Progress(steam, apps, g.SteamAppId!);
+                if (p == null) continue;
+                if (g.Progress is not { } old || (int)(old * 100) != (int)(p.Value * 100)) any = true;
+                g.Progress = p;
+            }
+            return any;
+        });
+        if (!changed) return;
+        lastSignature = Signature(Games);
+        GamesChanged?.Invoke();
+        ApplyWallpaper();
     }
 
     void OnDisplayChanged(object? s, EventArgs e) => ui.BeginInvoke(() => { displayTimer.Stop(); displayTimer.Start(); });
 
     /// <summary>Resumo do que aparece no mural; se não mudou, não precisa redesenhar.</summary>
     static string Signature(IEnumerable<Game> games) => string.Join("|", games.Select(g =>
-        $"{g.Id};{g.DisplayName};{g.CoverPath};{g.Installing};{(g.Progress is { } p ? (int)(p * 20) : -1)};{g.LastPlayed:O}"));
+        $"{g.Id};{g.DisplayName};{g.CoverPath};{g.Installing};{(g.Progress is { } p ? (int)(p * 100) : -1)};{g.LastPlayed:O}"));
 
     string lastSignature = "";
     bool refreshAgain;

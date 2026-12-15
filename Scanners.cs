@@ -79,9 +79,14 @@ public static class SteamScanner
                     var flags = d.TryGetValue("StateFlags", out var sf) && int.TryParse(sf, out var f) ? f : 4;
                     var installing = (flags & 4) == 0 || (flags & 1024) != 0;
                     double? progress = null;
-                    if (installing && d.TryGetValue("BytesToDownload", out var tb) && long.TryParse(tb, out var total) && total > 0
-                        && d.TryGetValue("BytesDownloaded", out var db) && long.TryParse(db, out var done))
-                        progress = Math.Clamp(done / (double)total, 0, 1);
+                    if (installing)
+                    {
+                        // O appmanifest só é atualizado quando o download pausa; o arquivo de estado mostra o progresso de verdade.
+                        progress = SteamDownload.Progress(steam, apps, id);
+                        if (progress == null && d.TryGetValue("BytesToDownload", out var tb) && long.TryParse(tb, out var total) && total > 0
+                            && d.TryGetValue("BytesDownloaded", out var db) && long.TryParse(db, out var done) && done > 0)
+                            progress = Math.Clamp(done / (double)total, 0, 1);
+                    }
                     result.Add(new Game
                     {
                         Id = "steam:" + id,

@@ -30,7 +30,7 @@ public class Game
     /// <summary>Ainda baixando ou instalando.</summary>
     public bool Installing { get; init; }
     /// <summary>Progresso do download, de 0 a 1, quando a loja informa.</summary>
-    public double? Progress { get; init; }
+    public double? Progress { get; set; }
 
     public DateTime? LastPlayed { get; init; }
     public DateTime? InstalledAt { get; init; }

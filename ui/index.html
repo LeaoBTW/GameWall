@@ -202,6 +202,16 @@
   .folder-list { position: sticky; top: 0; }
   .col { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 8px; cursor: pointer; }
   .col:hover { background: var(--panel2); }
+  .col.all { cursor: grab; }
+  .col.dragging { opacity: .4; }
+  .col.over { box-shadow: inset 0 2px 0 var(--accent); }
+  .col .grip { color: var(--faint); cursor: grab; letter-spacing: -3px; font-size: 12px; }
+  .col .badge { font-size: 10.5px; color: var(--accent2); background: var(--accent-bg); border-radius: 10px; padding: 1px 7px; white-space: nowrap; }
+  .col .arrows { display: flex; gap: 2px; opacity: 0; transition: opacity .12s; }
+  .col:hover .arrows { opacity: 1; }
+  .col .mini { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 10px; padding: 2px 4px; border-radius: 4px; }
+  .col .mini:hover:not(:disabled) { background: var(--line2); color: var(--text); }
+  .col .mini:disabled { opacity: .25; cursor: default; }
   .col.on { background: var(--accent-bg); color: var(--accent2); }
   .col svg { width: 17px; height: 17px; flex: none; }
   .col .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -311,7 +321,13 @@
           <div class="card">
             <h3>Tema</h3>
             <div class="themes" id="themes"></div>
-            <p class="hint-line">Escolher um tema troca as cores; depois dá para ajustar cada uma em "Fundo" e "Capas".</p>
+            <p class="hint-line">O tema troca as cores e o estilo do ícone; depois dá para mudar cada um.</p>
+          </div>
+
+          <div class="card">
+            <h3>Estilo do ícone</h3>
+            <div class="themes" id="cardStyles"></div>
+            <p class="hint-line">Onde fica o nome, o formato dos cantos e o efeito ao passar o mouse.</p>
           </div>
 
           <div class="card">
@@ -554,6 +570,19 @@ function renderThemes() {
   }
 }
 
+// estilo do ícone, mostrado com as cores atuais
+function renderCardStyles() {
+  const box = $('#cardStyles'); box.replaceChildren();
+  const c = S.config;
+  for (const s of S.cards || []) {
+    const b = el('button', s.id === c.CardStyle ? 'on' : '');
+    b.append(themePreview({ background: c.BackgroundColor, label: c.LabelColor, text: c.TextColor, style: s.style, radius: s.radius, gradient: false }),
+      el('b', null, s.name), el('span', null, s.description));
+    b.onclick = () => set('CardStyle', s.id);
+    box.append(b);
+  }
+}
+
 // monitores: desenhados na mesma posição em que estão no Windows
 function renderMonitors() {
   const box = $('#monitors'); box.replaceChildren();
@@ -610,12 +639,43 @@ function renderCollections() {
   if (!cols.some(c => c.name === selFolder)) selFolder = cols.length ? cols[0].name : null;
   const list = $('#colList'); list.replaceChildren();
   if (!cols.length) list.append(el('div', 'empty', 'Nenhuma pasta ainda. Crie uma abaixo.'));
-  for (const c of cols) {
-    const row = el('div', 'col' + (c.name === selFolder ? ' on' : ''));
-    const n = c.games.filter(id => S.games.some(g => g.id === id)).length;
-    row.append(icon('i-folder'), el('span', 'nm', c.name), el('small', null, String(n)));
-    row.onclick = () => { selFolder = c.name; renderCollections(); };
-    list.append(row);
+  else {
+    // ordem das abas no mural: as pastas e "Todos" (chave ""); a primeira abre por padrão
+    const order = cols.map(c => c.name);
+    order.splice(Math.min(S.config.AllTabIndex || 0, order.length), 0, '');
+    const sendOrder = o => send('orderTabs', { order: o });
+    const move = (i, d) => { const o = [...order]; const j = i + d; if (j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; sendOrder(o); };
+    let dragFrom = null;
+    order.forEach((name, i) => {
+      const isAll = name === '';
+      const c = cols.find(x => x.name === name);
+      const row = el('div', 'col' + (!isAll && name === selFolder ? ' on' : '') + (isAll ? ' all' : ''));
+      row.draggable = true;
+      const grip = el('span', 'grip', '⋮⋮'); grip.title = 'Arraste para mudar a ordem';
+      const n = isAll ? S.games.filter(g => !g.hidden).length : c.games.filter(id => S.games.some(g => g.id === id)).length;
+      row.append(grip, icon(isAll ? 'i-grid' : 'i-folder'), el('span', 'nm', isAll ? 'Todos' : name));
+      if (i === 0) { const b = el('span', 'badge', 'abre primeiro'); b.title = 'O mural mostra esta aba ao abrir'; row.append(b); }
+      row.append(el('small', null, String(n)));
+      const arrows = el('span', 'arrows');
+      const up = el('button', 'mini', '▲'); up.title = 'Subir'; up.disabled = i === 0;
+      const down = el('button', 'mini', '▼'); down.title = 'Descer'; down.disabled = i === order.length - 1;
+      up.onclick = e => { e.stopPropagation(); move(i, -1); };
+      down.onclick = e => { e.stopPropagation(); move(i, 1); };
+      arrows.append(up, down);
+      row.append(arrows);
+      if (!isAll) row.onclick = () => { selFolder = name; renderCollections(); };
+      row.ondragstart = e => { dragFrom = i; row.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; };
+      row.ondragend = () => row.classList.remove('dragging');
+      row.ondragover = e => { e.preventDefault(); row.classList.add('over'); };
+      row.ondragleave = () => row.classList.remove('over');
+      row.ondrop = e => {
+        e.preventDefault(); row.classList.remove('over');
+        if (dragFrom == null || dragFrom === i) return;
+        const o = [...order]; const [it] = o.splice(dragFrom, 1); o.splice(i, 0, it); dragFrom = null; sendOrder(o);
+      };
+      list.append(row);
+    });
+    list.append(el('p', 'hint-line', 'Arraste ou use as setas. Essa é a ordem das abas no mural (estilo Completo), e a primeira é a que aparece ao abrir.'));
   }
 
   const head = $('#folderHead'), grid = $('#folderGrid');
@@ -625,11 +685,9 @@ function renderCollections() {
   const set_ = new Set(c.games);
   head.append(el('h3', null, c.name));
   const hint = el('span', 'count', `${c.games.filter(id => S.games.some(g => g.id === id)).length} jogos · clique nas capas para pôr ou tirar`);
-  const up = el('button', 'btn small', 'Subir'); up.onclick = () => send('moveFolder', { name: c.name, dir: 'up' });
-  const down = el('button', 'btn small', 'Descer'); down.onclick = () => send('moveFolder', { name: c.name, dir: 'down' });
   const ren = el('button', 'btn small', 'Renomear'); ren.onclick = () => openRename({ kind: 'folder', name: c.name });
   const del = el('button', 'btn small ghost', 'Apagar pasta'); del.onclick = () => { if (confirm(`Apagar a pasta "${c.name}"? Os jogos continuam no mural.`)) send('deleteFolder', { name: c.name }); };
-  head.append(hint, up, down, ren, del);
+  head.append(hint, ren, del);
 
   // jogos da pasta primeiro, depois os outros
   const games = [...S.games].sort((a, b) => (set_.has(b.id) - set_.has(a.id)));
@@ -816,7 +874,7 @@ chrome.webview.addEventListener('message', e => {
   const m = e.data;
   if (m.type === 'state') {
     S = m;
-    renderConfig(); renderLibs(); renderGames(); renderCollections(); renderThemes(); renderMonitors();
+    renderConfig(); renderLibs(); renderGames(); renderCollections(); renderThemes(); renderCardStyles(); renderMonitors();
   } else if (m.type === 'preview') {
     $('#preview').src = m.url;
     const info = $('#previewInfo');

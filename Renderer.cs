@@ -103,6 +103,18 @@ public static class Renderer
     // Imagens do GDI+ não podem ser desenhadas por duas threads ao mesmo tempo: um desenho por vez.
     public static readonly object RenderLock = new();
 
+    /// <summary>Abas do modo completo na ordem escolhida: as pastas, com "Todos" na posição definida.</summary>
+    public static List<(string key, string label)> TabOrder(AppConfig cfg)
+    {
+        var list = cfg.Collections.Select(c => (c.Name, c.Name)).ToList();
+        list.Insert(Math.Clamp(cfg.AllTabIndex, 0, list.Count), (AllTab, "Todos"));
+        return list;
+    }
+
+    /// <summary>Aba que o mural mostra ao abrir: a primeira da ordem.</summary>
+    public static string DefaultTab(AppConfig cfg) =>
+        cfg.Style == WallStyle.Completo && cfg.Collections.Count > 0 ? TabOrder(cfg)[0].key : AllTab;
+
     /// <summary>Jogos da aba escolhida (no modo completo); a ordem segue a lista recebida.</summary>
     public static List<Game> GamesForTab(IReadOnlyList<Game> visible, AppConfig cfg, string? tab)
     {
@@ -251,8 +263,7 @@ public static class Renderer
 
         if (showTabs)
         {
-            var labels = new List<(string key, string label)> { (AllTab, "Todos") };
-            labels.AddRange(cfg.Collections.Select(c => (c.Name, c.Name)));
+            var labels = TabOrder(cfg);
             using var font = new Font("Segoe UI Semibold", 15 * scale, FontStyle.Regular, GraphicsUnit.Pixel);
             var x = Math.Max(area.Left, x0);
             var y = area.Top - tabH - (int)(22 * scale);
@@ -309,17 +320,17 @@ public static class Renderer
     }
 
     static int CardHeight(int w, AppConfig cfg) =>
-        (int)Math.Round(w * CoverRatio) + (int)Math.Round(w * ThemeSpec.Of(cfg.Theme).LabelRatio(cfg.ShowNames));
+        (int)Math.Round(w * CoverRatio) + (int)Math.Round(w * CardSpec.Of(cfg.CardStyle).LabelRatio(cfg.ShowNames));
 
     /// <summary>Altura da capa dentro do cartão (a sombra e os cantos valem só para ela quando o nome fica solto).</summary>
     public static int CoverHeight(int w) => (int)Math.Round(w * CoverRatio);
 
     /// <summary>Raio dos cantos do cartão, pelo tema.</summary>
-    public static float CornerRadius(int w, AppConfig cfg) => Math.Max(1.5f, w * ThemeSpec.Of(cfg.Theme).Radius);
+    public static float CornerRadius(int w, AppConfig cfg) => Math.Max(1.5f, w * CardSpec.Of(cfg.CardStyle).Radius);
 
     /// <summary>O nome fica solto embaixo (sem faixa): só a capa tem cantos e sombra.</summary>
     public static bool CoverOnlyShape(AppConfig cfg) =>
-        ThemeSpec.Of(cfg.Theme).LabelStyle is LabelStyle.Abaixo or LabelStyle.AbaixoComLoja;
+        CardSpec.Of(cfg.CardStyle).LabelStyle is LabelStyle.Abaixo or LabelStyle.AbaixoComLoja;
 
     static Color Mix(Color a, Color b, float t) => Color.FromArgb(
         (int)(a.R + (b.R - a.R) * t), (int)(a.G + (b.G - a.G) * t), (int)(a.B + (b.B - a.B) * t));
@@ -392,7 +403,7 @@ public static class Renderer
             FormatFlags = StringFormatFlags.LineLimit,
         };
         using var tb = new SolidBrush(textColor);
-        switch (ThemeSpec.Of(cfg.Theme).LabelStyle)
+        switch (CardSpec.Of(cfg.CardStyle).LabelStyle)
         {
             case LabelStyle.Faixa:
             {
