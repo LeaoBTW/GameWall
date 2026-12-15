@@ -26,12 +26,44 @@ static class Program
         Application.Run(new TrayApp(openSignal, openSettings));
     }
 
-    static void Preview(string outPng, string[] extraFolders)
+    /// <summary>
+    /// --preview saida.png [--theme Steam] [--card Xbox] [--stores] [--completo] [--hide "Nome"]... [pastas...]
+    /// Nada disso é salvo: serve para testes e para as imagens de demonstração do README.
+    /// </summary>
+    static void Preview(string outPng, string[] rest)
     {
         var cfg = AppConfig.Load();
-        cfg.GameFolders.AddRange(extraFolders); // só para o teste, não é salvo
+        var hide = new List<string>();
+        var completo = false;
+        for (var i = 0; i < rest.Length; i++)
+        {
+            switch (rest[i])
+            {
+                case "--theme" when i + 1 < rest.Length && Enum.TryParse<Theme>(rest[i + 1], out var t): cfg.ApplyTheme(t); i++; break;
+                case "--card" when i + 1 < rest.Length && Enum.TryParse<CardStyle>(rest[i + 1], out var c): cfg.CardStyle = c; i++; break;
+                case "--stores": cfg.GameFolders.Clear(); cfg.SingleGames.Clear(); break; // só Steam, Epic e Xbox
+                case "--completo": completo = true; break;
+                case "--hide" when i + 1 < rest.Length: hide.Add(rest[++i]); break;
+                default: cfg.GameFolders.Add(rest[i]); break;
+            }
+        }
+        cfg.BackgroundImage = null;
         var games = Library.LoadAsync(cfg, null, true).GetAwaiter().GetResult();
+        foreach (var g in games.Where(g => hide.Contains(g.DisplayName, StringComparer.OrdinalIgnoreCase))) cfg.Hidden.Add(g.Id);
         var visible = Library.Visible(cfg, games);
+        if (completo)
+        {
+            // pastas de exemplo para mostrar as abas
+            cfg.Style = WallStyle.Completo;
+            cfg.Collections = new()
+            {
+                new GameCollection { Name = "Favoritos", Games = visible.Take(9).Select(g => g.Id).ToList() },
+                new GameCollection { Name = "Com amigos", Games = visible.Skip(3).Take(7).Select(g => g.Id).ToList() },
+                new GameCollection { Name = "Para terminar", Games = visible.Skip(12).Take(5).Select(g => g.Id).ToList() },
+            };
+            cfg.AllTabIndex = 0;
+            cfg.ActiveTab = "";
+        }
         var screen = Screen.PrimaryScreen!;
         var work = new Rectangle(screen.WorkingArea.X - screen.Bounds.X, screen.WorkingArea.Y - screen.Bounds.Y,
                                  screen.WorkingArea.Width, screen.WorkingArea.Height);

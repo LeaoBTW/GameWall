@@ -1,49 +1,99 @@
+<div align="center">
+
+<img src="docs/icone.png" width="72" alt="">
+
 # Mural de Jogos
 
-Papel de parede para Windows que mostra os seus jogos instalados como uma grade de capas, com o nome embaixo.
-Um duplo clique numa capa abre o jogo.
+**Seus jogos instalados como papel de parede do Windows.**
+Steam, Epic Games, Xbox e as suas pastas, numa grade de capas. Dois cliques numa capa e o jogo abre.
 
-## O que faz
+[**Baixar**](https://github.com/LeaoBTW/mural-de-jogos/releases/latest) · [Como usar](#como-usar) · [Perguntas](#perguntas)
 
-- Lê sozinho os jogos da **Steam** (todas as bibliotecas), da **Epic Games** (launcher novo e antigo) e do **app Xbox / Game Pass**.
-- Aceita **pastas com jogos** de fora das lojas. A pasta pode ter subpastas de categorias: o programa desce até achar a pasta de cada jogo.
-- Capas: usa as que a Steam já guarda no PC, as do catálogo da Epic, ou baixa da loja da Steam. Dá para trocar qualquer capa por uma imagem sua.
-- Aparência: cor de fundo, imagem de fundo, cor da faixa e do texto, tamanho das capas, espaçamento, margens e ordem.
-- Abre o jogo com duplo clique (ou um clique) na capa, pela Steam, Epic, Xbox ou direto pelo `.exe`.
-- Engrenagem num canto da tela (você escolhe qual) que abre as configurações.
-- Fica no canto do relógio e refaz o mural quando a resolução ou os monitores mudam. Pode iniciar com o Windows.
+<img src="docs/mural-steam.jpg" alt="Mural de Jogos com o tema Steam" width="900">
 
-- Estilos **Minimalista** (só as capas) e **Completo** (abas no topo com "Todos" e as pastas que você criar).
-- Passar o mouse numa capa faz ela subir um pouco, como na Steam.
+</div>
 
-O mural é desenhado numa janela própria, na resolução exata de cada monitor (capas nítidas), e só anima a capa sob o mouse.
-Com os ícones da área de trabalho visíveis, a janela fica na camada atrás deles. Com os ícones escondidos, ela fica embaixo de todas as outras janelas: em algumas versões do Windows 11 a camada atrás dos ícones não é desenhada nesse caso.
-Uma imagem igual fica como papel de parede de reserva, para quando o programa está fechado.
+## O que ele faz
+
+- **Acha os jogos sozinho.** Lê a Steam (todas as bibliotecas, em qualquer disco), a Epic Games e o app Xbox / Game Pass. Também aceita pastas de jogos de fora das lojas, mesmo com subpastas de categorias.
+- **Capas nítidas.** Usa as capas que a Steam e a Epic já guardam no PC. Quando falta alguma, procura na loja da Steam. Dá para trocar qualquer capa por uma imagem sua.
+- **Abre o jogo.** Dois cliques (ou um, se preferir) na capa abrem o jogo pela loja certa.
+- **Vivo.** Passe o mouse numa capa e ela sobe um pouco, como na biblioteca da Steam. Jogos baixando aparecem em cinza com a porcentagem.
+- **Do seu jeito.** Temas prontos, estilo do ícone, cor e imagem de fundo, tamanho das capas, ordem (último jogado, A–Z, Z–A, instalação), jogos escondidos e nomes trocados.
+- **Pastas e abas.** No estilo Completo, crie pastas (Favoritos, Com amigos…) e elas viram abas no topo do mural, ao lado de "Todos".
+- **Vários monitores.** Escolha em quais monitores o mural aparece.
+- **Leve.** Fica perto do relógio e só redesenha quando algo muda.
+
+## Temas
+
+| Padrão | Epic |
+|:---:|:---:|
+| <img src="docs/mural-padrao.jpg" alt="Tema Padrão"> | <img src="docs/mural-epic.jpg" alt="Tema Epic"> |
+| **Xbox, com pastas (estilo Completo)** | **Steam** |
+| <img src="docs/mural-xbox.jpg" alt="Tema Xbox com abas de pastas"> | <img src="docs/mural-steam.jpg" alt="Tema Steam"> |
+
+O tema define as cores e o fundo. O **estilo do ícone** (Padrão, Steam, Epic ou Xbox) define onde fica o nome, os cantos e o efeito ao passar o mouse, e pode ser trocado à parte. Também há o tema **Claro**.
 
 ## Como usar
 
-Requer Windows 10/11, [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) e o WebView2 (já vem no Windows 11).
+1. Baixe o `MuralDeJogos.exe` na [página de versões](https://github.com/LeaoBTW/mural-de-jogos/releases/latest).
+2. Abra. Na primeira vez aparecem as configurações; os jogos das lojas já entram sozinhos.
+3. Escolha o tema, adicione pastas de jogos se tiver e pronto. As mudanças entram no papel de parede na hora.
+
+Para abrir as configurações depois: clique no ícone de tijolos perto do relógio, ou na engrenagem no canto da tela.
+Para iniciar com o Windows: **Geral › Iniciar com o Windows**.
+
+### O que precisa
+
+- **Windows 10 ou 11** (64 bits).
+- **WebView2**, que já vem no Windows 11 e na maioria dos Windows 10 atualizados. Se faltar, [baixe aqui](https://developer.microsoft.com/microsoft-edge/webview2/).
+
+Não precisa instalar .NET, Python nem DirectX: o `.exe` já leva tudo.
+
+## Perguntas
+
+**O mural some quando fecho o programa?**
+Não. Uma imagem igual fica como papel de parede. Só a animação e os cliques param.
+
+**Atrapalha os ícones da área de trabalho?**
+Não. O mural fica atrás dos ícones, e um clique em cima de um ícone continua sendo do ícone.
+
+**Gasta processamento enquanto eu jogo?**
+Quase nada: o mural só é redesenhado quando um jogo é instalado, removido ou muda o download, e a animação roda só na capa sob o mouse.
+
+**Algum jogo ficou sem capa ou com o nome errado.**
+Em **Jogos**, abra o menu ⋯ do jogo: dá para escolher uma imagem, renomear, esconder ou escolher como ele abre.
+
+**Onde ficam as configurações?**
+Em `%APPDATA%\MuralDeJogos\config.json`. As capas baixadas ficam em `%LOCALAPPDATA%\MuralDeJogos`.
+
+**Com o Gerenciador de Tarefas aberto na frente, a animação para.**
+O Gerenciador roda como administrador, e o Windows não deixa programas comuns acompanharem o mouse sobre ele. Ao clicar em outra janela, volta ao normal.
+
+## Para desenvolvedores
+
+Feito em C# (.NET 8, WinForms) com WebView2 para a interface e o mural.
 
 ```powershell
-dotnet build -c Release
-.\bin\Release\net8.0-windows\MuralDeJogos.exe
+dotnet build -c Release                  # compila
+.\tools\reiniciar.ps1                    # fecha, recompila e abre de novo
+.\tools\publicar.ps1                     # gera dist\MuralDeJogos.exe (um arquivo, sem precisar de .NET)
+.\bin\Release\net8.0-windows\MuralDeJogos.exe --preview mural.png --theme Steam --stores   # desenha o mural num arquivo
 ```
-
-Na primeira vez abre a janela de configurações. As mudanças entram no papel de parede sozinhas.
-
-## Como funciona
 
 | Parte | Arquivo |
 |---|---|
-| Leitura da Steam | `Scanners.cs` (`libraryfolders.vdf`, `appmanifest_*.acf`, `appcache\librarycache`) |
-| Epic, Xbox e pastas | `OtherScanners.cs` (`installations.jsonl` do launcher novo, `.GamingRoot` de cada disco, `MicrosoftGame.config`) |
+| Steam (bibliotecas, jogos e progresso do download) | `Scanners.cs`, `SteamDownload.cs` |
+| Epic, Xbox e pastas | `OtherScanners.cs` |
 | Capas | `CoverService.cs` |
-| Desenho do mural | `Renderer.cs` |
-| Mural vivo (um por monitor) | `LiveWall.cs` + `ui/wall.html` (WebView2) |
-| Papel de parede de reserva | `Wallpaper.cs` (`IDesktopWallpaper`) |
-| Clique nas capas | `DesktopClicks.cs`: observa os cliques do mouse e só reage quando o clique cai na área de trabalho vazia (sem janela por cima e sem ícone no lugar) |
-| Interface | `ui/index.html` dentro de um WebView2 (`SettingsForm.cs`) |
+| Desenho, temas e estilos | `Renderer.cs`, `Theme.cs` |
+| Mural vivo (uma janela por monitor) | `LiveWall.cs` + `ui/wall.html` |
+| Papel de parede de reserva | `Wallpaper.cs` |
+| Mouse e cliques na área de trabalho | `DesktopClicks.cs` |
+| Configurações | `SettingsForm.cs` + `ui/index.html` |
 
 O ícone é gerado por `tools/make-icon.ps1`.
 
-As configurações ficam em `%APPDATA%\MuralDeJogos\config.json` e as capas baixadas em `%LOCALAPPDATA%\MuralDeJogos`.
+---
+
+<sub>Capas e nomes de jogos pertencem aos seus donos. O Mural de Jogos não é ligado à Valve, Epic Games nem Microsoft.</sub>
