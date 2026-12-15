@@ -16,6 +16,10 @@ public class Game
 
     public string? XboxAppId { get; init; }   // PackageFamilyName!AppId
 
+    /// <summary>Programa ou endereço que abre o jogo quando não dá pelo .exe (ex.: Riot Client, uplay://).</summary>
+    public string? LaunchTarget { get; init; }
+    public string? LaunchArgs { get; init; }
+
     public string? LocalCover { get; init; }
     /// <summary>Endereço de uma capa conhecida (ex.: catálogo da Epic), baixada antes de procurar na Steam.</summary>
     public string? RemoteCoverUrl { get; init; }

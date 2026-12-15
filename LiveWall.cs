@@ -141,6 +141,7 @@ sealed class WallWindow : Form
     int hovered = -1;
     Theme theme;
     CardStyle card;
+    int opacity = 100;
 
     public WallWindow(Screen screen)
     {
@@ -239,7 +240,7 @@ sealed class WallWindow : Form
     }
 
     /// <summary>Troca o conteúdo (já desenhado e codificado em segundo plano).</summary>
-    public void SetContent(WallLayout newLayout, byte[] background, List<byte[]> cards, Theme newTheme, CardStyle newCard)
+    public void SetContent(WallLayout newLayout, byte[] background, List<byte[]> cards, Theme newTheme, CardStyle newCard, int newOpacity)
     {
         var old = layout;
         layout = newLayout;
@@ -247,6 +248,7 @@ sealed class WallWindow : Form
         cardPngs = cards;
         theme = newTheme;
         card = newCard;
+        opacity = newOpacity;
         hovered = -1;
         version++;
         old?.Dispose();
@@ -266,6 +268,7 @@ sealed class WallWindow : Form
             debug = Debug,
             theme = theme.ToString(),
             card = card.ToString(),
+            opacity = Math.Clamp(opacity, 10, 100) / 100.0,
             cards = layout.Cards.Select((c, i) => new
             {
                 x = c.Bounds.X, y = c.Bounds.Y, w = c.Bounds.Width, h = c.Bounds.Height,
@@ -399,7 +402,7 @@ sealed class LiveWall : IDisposable
         });
 
         foreach (var (w, layout, bg, cards) in results.list)
-            if (!w.IsDisposed) w.SetContent(layout, bg, cards, cfg.Theme, cfg.CardStyle); else layout.Dispose();
+            if (!w.IsDisposed) w.SetContent(layout, bg, cards, cfg.Theme, cfg.CardStyle, cfg.IconOpacity); else layout.Dispose();
 
         lock (cardCache)
             foreach (var k in cardCache.Keys.Where(k => !results.used.Contains(k)).ToList())

@@ -18,6 +18,7 @@ public static class Library
         if (cfg.UseSteam) all.AddRange(Safe(SteamScanner.Scan));
         if (cfg.UseEpic) all.AddRange(Safe(EpicScanner.Scan));
         if (cfg.UseXbox) all.AddRange(Safe(XboxScanner.Scan));
+        if (cfg.UseLaunchers) all.AddRange(Safe(LauncherScanners.Scan));
         all.AddRange(Safe(() => FolderScanner.Scan(cfg)));
 
         // Remove repetidos (mesmo id ou mesmo nome); Steam e Epic têm prioridade sobre pastas.

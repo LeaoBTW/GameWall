@@ -75,6 +75,7 @@ static class Program
         r.Image.Save(outPng, System.Drawing.Imaging.ImageFormat.Png);
         File.WriteAllLines(Path.ChangeExtension(outPng, ".txt"),
             new[] { $"tela {screen.Bounds.Size}, {r.Cards.Count} de {r.Total} na tela" }
-            .Concat(visible.Select(g => $"{g.Source,-7} {g.CoverKind,-8} {g.DisplayName} | abre: {g.SteamAppId ?? g.EpicLaunchUri ?? g.XboxAppId ?? g.ExePath ?? Launcher.FindExe(g.InstallDir)} | {g.InstallDir}")));
+            .Concat(visible.Select(g => $"{g.Source,-8} {g.CoverKind,-8} {g.DisplayName} | abre: {(g.LaunchTarget != null ? g.LaunchTarget + " " + g.LaunchArgs : g.SteamAppId ?? g.EpicLaunchUri ?? g.XboxAppId ?? g.ExePath ?? Launcher.FindExe(g.InstallDir))} | {g.InstallDir}"))
+            .Concat(GameSuggestions.Find(cfg, games).Select(s => $"SUGESTÃO {s.Name} | {s.Exe}")));
     }
 }

@@ -228,8 +228,11 @@ public static class Renderer
         var cards = new List<CardHit>();
         var tabs = new List<TabHit>();
         var x0 = area.Left;
+        var gridTop = area.Top;
 
-        if (games.Count > 0 && area.Width >= 50 && area.Height >= 50)
+        // No modo completo, o tamanho e a posição da grade seguem a aba "Todos": trocar de aba não mexe nas capas.
+        var sizingCount = showTabs ? visible.Count : games.Count;
+        if (sizingCount > 0 && area.Width >= 50 && area.Height >= 50)
         {
             var gap = Math.Max(0, (int)(cfg.Spacing * scale));
             var maxW = Math.Max(20, (int)(cfg.MaxCoverWidth * scale));
@@ -243,7 +246,7 @@ public static class Renderer
                 var c = Math.Max(1, (area.Width + gap) / (cw + gap));
                 var r = Math.Max(1, (area.Height + gap) / (ch + gap));
                 w = cw; cols = c; rows = r;
-                if (c * r >= games.Count) break;
+                if (c * r >= sizingCount) break;
             }
             var cardH = CardHeight(w, cfg);
             var shown = Math.Min(games.Count, cols * rows);
@@ -251,14 +254,26 @@ public static class Renderer
             var usedCols = showTabs ? cols : Math.Min(cols, shown);
             var gridW = usedCols * w + (usedCols - 1) * gap;
             x0 = area.Left + (area.Width - gridW) / 2;
+
+            // Posição na vertical: em cima, no meio ou embaixo da área livre.
+            var blockRows = (Math.Min(sizingCount, cols * rows) + cols - 1) / cols;
+            var blockH = blockRows * cardH + (blockRows - 1) * gap;
+            var free = Math.Max(0, area.Height - blockH);
+            gridTop = area.Top + cfg.VerticalAlign switch
+            {
+                VerticalAlign.Meio => free / 2,
+                VerticalAlign.Embaixo => free,
+                _ => 0,
+            };
+
             for (var i = 0; i < shown; i++)
-                cards.Add(new CardHit(new Rectangle(x0 + (i % cols) * (w + gap), area.Top + (i / cols) * (cardH + gap), w, cardH), games[i]));
+                cards.Add(new CardHit(new Rectangle(x0 + (i % cols) * (w + gap), gridTop + (i / cols) * (cardH + gap), w, cardH), games[i]));
         }
-        else if (games.Count == 0 && showTabs)
+        if (games.Count == 0 && showTabs)
         {
             using var f = new Font("Segoe UI", 15 * scale, FontStyle.Regular, GraphicsUnit.Pixel);
-            using var b = new SolidBrush(Color.FromArgb(150, 255, 255, 255));
-            g.DrawString(L.T("Nenhum jogo nesta pasta."), f, b, area.Left, area.Top);
+            using var b = new SolidBrush(theme.Light ? Color.FromArgb(150, 0, 0, 0) : Color.FromArgb(150, 255, 255, 255));
+            g.DrawString(L.T("Nenhum jogo nesta pasta."), f, b, Math.Max(area.Left, x0), gridTop);
         }
 
         if (showTabs)
@@ -266,7 +281,7 @@ public static class Renderer
             var labels = TabOrder(cfg);
             using var font = new Font("Segoe UI Semibold", 15 * scale, FontStyle.Regular, GraphicsUnit.Pixel);
             var x = Math.Max(area.Left, x0);
-            var y = area.Top - tabH - (int)(22 * scale);
+            var y = gridTop - tabH - (int)(22 * scale); // as abas acompanham a grade
             var padX = (int)(18 * scale);
             foreach (var (key, label) in labels)
             {
@@ -388,6 +403,7 @@ public static class Renderer
         "Steam" => "Steam",
         "Epic" => "Epic Games",
         "Xbox" => "Xbox",
+        "HoYoPlay" or "Riot" or "GOG" or "Ubisoft" => g.Source,
         _ => L.T("No PC"),
     };
 
@@ -477,6 +493,7 @@ public static class Renderer
     {
         var shadowH = CoverOnlyShape(cfg) ? CoverHeight(r.Width) : r.Height;
         var light = ThemeSpec.Of(cfg.Theme).Light;
+        var opacity = Math.Clamp(cfg.IconOpacity, 10, 100) / 100f;
         var e = 1 - (1 - t) * (1 - t) * (1 - t); // desaceleração suave
         var lift = 7 * scale * e;
         var grow = 1 + 0.04f * e;
@@ -493,11 +510,18 @@ public static class Renderer
             var spread = i * (0.6f + 1.2f * e) * scale;
             var drop = (1.2f + 2.5f * e) * i * scale;
             using var sp = Rounded(new RectangleF(x - spread, y + drop * 0.6f, w + 2 * spread, sh + spread), radius + spread);
-            using var sb = new SolidBrush(Color.FromArgb((int)((light ? 7 : 14) + 6 * e), 0, 0, 0));
+            using var sb = new SolidBrush(Color.FromArgb((int)(((light ? 7 : 14) + 6 * e) * opacity), 0, 0, 0));
             g.FillPath(sb, sp);
         }
 
-        if (t <= 0.001f)
+        if (t <= 0.001f && opacity < 1)
+        {
+            // capa translúcida (opção "Opacidade dos ícones")
+            using var attr = new ImageAttributes();
+            attr.SetColorMatrix(new ColorMatrix { Matrix33 = opacity });
+            g.DrawImage(card, new Rectangle(r.X, r.Y, card.Width, card.Height), 0, 0, card.Width, card.Height, GraphicsUnit.Pixel, attr);
+        }
+        else if (t <= 0.001f)
             g.DrawImageUnscaled(card, r.X, r.Y);
         else
         {

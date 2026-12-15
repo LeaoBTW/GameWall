@@ -199,6 +199,11 @@ public static class Launcher
             if (g.SteamAppId != null) { Open($"steam://rungameid/{g.SteamAppId}"); return; }
             if (g.EpicLaunchUri != null) { Open(g.EpicLaunchUri); return; }
             if (g.XboxAppId != null) { Process.Start("explorer.exe", $"shell:AppsFolder\\{g.XboxAppId}"); return; }
+            if (g.LaunchTarget != null)
+            {
+                Process.Start(new ProcessStartInfo(g.LaunchTarget, g.LaunchArgs ?? "") { UseShellExecute = true, WorkingDirectory = File.Exists(g.LaunchTarget) ? Path.GetDirectoryName(g.LaunchTarget)! : "" });
+                return;
+            }
 
             var exe = g.ExePath != null && File.Exists(g.ExePath) ? g.ExePath : FindExe(g.InstallDir);
             if (exe == null)

@@ -237,7 +237,7 @@
   .menu .note { color: var(--faint); font-size: 12px; padding: 4px 12px 6px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   /* bibliotecas */
-  .stores { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 16px; }
+  .stores { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; margin-bottom: 16px; }
   .store { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; display: flex; flex-direction: column; gap: 14px; }
   .store .top { display: flex; align-items: center; gap: 12px; }
   .store .ic { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; }
@@ -359,6 +359,9 @@
             <div class="row"><span class="lbl">Tamanho máximo</span><div class="slider"><input type="range" min="60" max="400" data-key="MaxCoverWidth"><span class="val" data-val="MaxCoverWidth" data-unit="px"></span></div></div>
             <div class="row"><span class="lbl">Tamanho mínimo</span><div class="slider"><input type="range" min="40" max="300" data-key="MinCoverWidth"><span class="val" data-val="MinCoverWidth" data-unit="px"></span></div></div>
             <div class="row"><span class="lbl">Espaçamento</span><div class="slider"><input type="range" min="0" max="100" data-key="Spacing"><span class="val" data-val="Spacing" data-unit="px"></span></div></div>
+            <div class="row"><span class="lbl">Opacidade dos ícones</span><div class="slider"><input type="range" min="10" max="100" step="5" data-key="IconOpacity"><span class="val" data-val="IconOpacity" data-unit="%"></span></div></div>
+            <div class="row"><span class="lbl">Posição na tela</span>
+              <div class="seg" id="vAlign"><button data-v="Topo">Em cima</button><button data-v="Meio">No meio</button><button data-v="Embaixo">Embaixo</button></div></div>
             <div class="row"><span class="lbl">Mostrar o nome</span><label class="switch"><input type="checkbox" data-key="ShowNames"><span></span></label></div>
             <div class="row"><span class="lbl">Faixa do nome</span><label class="swatch"><input type="color" data-key="LabelColor"></label></div>
             <div class="row"><span class="lbl">Cor do texto</span><label class="swatch"><input type="color" data-key="TextColor"></label></div>
@@ -447,6 +450,9 @@
         <div class="store"><div class="top"><div class="ic" style="background:#107c10;color:#fff">X</div><div><div class="title">Xbox</div><div class="n" data-count="Xbox"></div></div>
           <label class="switch"><input type="checkbox" data-key="UseXbox"><span></span></label></div>
           <p>Jogos baixados pelo app Xbox / Game Pass.</p></div>
+        <div class="store"><div class="top"><div class="ic" style="background:linear-gradient(135deg,#3b6fd6,#d6453b);color:#fff">+</div><div><div class="title">Outros launchers</div><div class="n" data-count="launchers"></div></div>
+          <label class="switch"><input type="checkbox" data-key="UseLaunchers"><span></span></label></div>
+          <p>HoYoPlay, Riot, GOG e Ubisoft. Abre pelo .exe do jogo quando dá.</p></div>
       </div>
       <div class="card">
         <h3>Pastas e jogos avulsos</h3>
@@ -456,6 +462,11 @@
           <button class="btn" id="btnAddExe">+ Jogo avulso (.exe)</button>
         </div>
         <p class="sub" style="margin:12px 0 0;font-size:13px">A pasta pode ter subpastas de categorias: o programa desce até achar a pasta de cada jogo.</p>
+      </div>
+      <div class="card" id="sugCard">
+        <h3>Encontrados no PC</h3>
+        <p class="sub" style="margin:0 0 10px;font-size:13px">Jogos que o Windows já reconheceu ao abrir, mas que não estão no mural. Adicione os que quiser.</p>
+        <div class="folders" id="suggestions"></div>
       </div>
     </section>
 
@@ -526,7 +537,7 @@ const EN = {
   'Clique numa aba no próprio papel de parede para trocar de pasta.': 'Click a tab on the wallpaper itself to switch folders.',
   'Fundo': 'Background', 'Cor de fundo': 'Background color', 'Imagem de fundo': 'Background image', 'Escolher': 'Choose', 'Tirar': 'Remove', 'Tirar a imagem': 'Remove the image',
   'nenhuma': 'none', 'Escurecer imagem': 'Darken image', 'Capas': 'Covers', 'Tamanho máximo': 'Maximum size', 'Tamanho mínimo': 'Minimum size', 'Espaçamento': 'Spacing',
-  'Mostrar o nome': 'Show the name', 'Faixa do nome': 'Name strip', 'Cor do texto': 'Text color', 'Ordem': 'Order', 'Organizar por': 'Sort by',
+  'Mostrar o nome': 'Show the name', 'Opacidade dos ícones': 'Icon opacity', 'Posição na tela': 'Position on screen', 'Em cima': 'Top', 'No meio': 'Middle', 'Embaixo': 'Bottom', 'Faixa do nome': 'Name strip', 'Cor do texto': 'Text color', 'Ordem': 'Order', 'Organizar por': 'Sort by',
   'Nome (A → Z)': 'Name (A → Z)', 'Nome (Z → A)': 'Name (Z → A)', 'Último jogado': 'Last played', 'Instalação (mais recentes)': 'Installed (newest)', 'Instalação (mais antigos)': 'Installed (oldest)',
   'Margens': 'Margins', 'Aumente a da esquerda para as capas não ficarem atrás dos ícones.': 'Increase the left one so covers stay clear of the desktop icons.',
   'Esquerda': 'Left', 'Direita': 'Right', 'Cima': 'Top', 'Baixo': 'Bottom',
@@ -547,7 +558,7 @@ const EN = {
   'Todas as bibliotecas configuradas na Steam.': 'All libraries set up in Steam.', 'Jogos instalados pelo launcher da Epic.': 'Games installed by the Epic launcher.', 'Jogos baixados pelo app Xbox / Game Pass.': 'Games installed by the Xbox app / Game Pass.',
   'Pastas e jogos avulsos': 'Folders and single games', '+ Pasta com jogos': '+ Folder with games', '+ Jogo avulso (.exe)': '+ Single game (.exe)',
   'A pasta pode ter subpastas de categorias: o programa desce até achar a pasta de cada jogo.': 'A folder may have category subfolders: the app looks inside until it finds each game.',
-  'Nenhuma pasta adicionada.': 'No folders added.', 'Jogo avulso': 'Single game', 'Remover': 'Remove', 'Nenhum jogo encontrado nesta pasta.': 'No games found in this folder.',
+  'Nenhuma pasta adicionada.': 'No folders added.', 'Outros launchers': 'Other launchers', 'HoYoPlay, Riot, GOG e Ubisoft. Abre pelo .exe do jogo quando dá.': 'HoYoPlay, Riot, GOG and Ubisoft. Opens the game .exe directly when possible.', 'Encontrados no PC': 'Found on this PC', 'Jogos que o Windows já reconheceu ao abrir, mas que não estão no mural. Adicione os que quiser.': 'Games Windows recognized when you ran them that are not on the wall yet. Add the ones you want.', 'Adicionar': 'Add', 'Ignorar': 'Ignore', 'Não sugerir mais este': "Don't suggest this again", 'Jogo avulso': 'Single game', 'Remover': 'Remove', 'Nenhum jogo encontrado nesta pasta.': 'No games found in this folder.',
   'Como o mural se comporta.': 'How the wall behaves.', 'Abrir jogos': 'Opening games', 'Abrir o jogo com': 'Open a game with', 'Duplo clique': 'Double click', 'Um clique': 'Single click',
   'Botão de configurações na tela': 'Settings button on screen', 'Escolha em que canto da tela fica a engrenagem. Um clique nela abre esta janela.': 'Choose the screen corner for the gear. Clicking it opens this window.',
   'Sem engrenagem': 'No gear', 'Sistema': 'System', 'Idioma': 'Language', 'Iniciar com o Windows': 'Start with Windows', 'Baixar capas que faltam (loja da Steam)': 'Download missing covers (Steam store)',
@@ -561,7 +572,7 @@ const EN = {
   'Lendo bibliotecas...': 'Reading libraries...', 'Papel de parede atualizado.': 'Wallpaper updated.',
 };
 const EN_RX = [
-  [/^(\d+) jogos$/, '$1 games'], [/^1 jogo$/, '1 game'], [/^(\d+) de (\d+) no mural$/, '$1 of $2 on the wall'],
+  [/^(\d+) jogos? · ((?:HoYoPlay|Riot|GOG|Ubisoft).*)$/, (m, n, s) => `${n} ${n === '1' ? 'game' : 'games'} · ${s}`],   [/^(\d+) jogos$/, '$1 games'], [/^1 jogo$/, '1 game'], [/^(\d+) de (\d+) no mural$/, '$1 of $2 on the wall'],
   [/^(\d+) de (\d+)$/, '$1 of $2'], [/^Cabem$/, 'Fits'], [/^jogos\. Diminua o tamanho mínimo ou esconda alguns\.$/, 'games. Lower the minimum size or hide some.'],
   [/^· tela (.+)$/, '· screen $1'], [/^(\d+×\d+) · principal$/, '$1 · main'], [/^Baixando (\d+)%$/, 'Downloading $1%'],
   [/^(\d+) jogos · clique nas capas para pôr ou tirar$/, '$1 games · click covers to add or remove'],
@@ -638,6 +649,7 @@ function renderConfig() {
   $('#bgName').textContent = c.BackgroundImage ? c.BackgroundImage.split(/[\\/]/).pop() : 'nenhuma';
   $('#btnBgClear').style.display = c.BackgroundImage ? '' : 'none';
   $$('#launchMode button').forEach(b => b.classList.toggle('on', String(c.DoubleClickToLaunch) === b.dataset.v));
+  $$('#vAlign button').forEach(b => b.classList.toggle('on', (c.VerticalAlign || 'Topo') === b.dataset.v));
   $$('#corner button').forEach(b => b.classList.toggle('on', b.dataset.c === c.Gear));
   renderStyle();
 }
@@ -806,14 +818,39 @@ $('#btnBg').onclick = () => send('pickBg');
 $('#btnBgClear').onclick = () => send('clearBg');
 $('#btnRefresh').onclick = () => send('refresh');
 $$('#launchMode button').forEach(b => b.onclick = () => { set('DoubleClickToLaunch', b.dataset.v === 'true'); renderConfig(); });
+$$('#vAlign button').forEach(b => b.onclick = () => { set('VerticalAlign', b.dataset.v); renderConfig(); });
 $$('#corner button').forEach(b => b.onclick = () => { set('Gear', b.dataset.c); renderConfig(); });
 $('#btnNoGear').onclick = () => { set('Gear', 'Nenhum'); renderConfig(); };
 
 // bibliotecas
+const LAUNCHERS = ['HoYoPlay', 'Riot', 'GOG', 'Ubisoft'];
 function renderLibs() {
   for (const src of ['Steam', 'Epic', 'Xbox']) {
     const n = S.games.filter(g => g.source === src).length;
     $(`[data-count="${src}"]`).textContent = n === 1 ? '1 jogo' : n + ' jogos';
+  }
+  // outros launchers: HoYoPlay, Riot, GOG e Ubisoft
+  {
+    const ls = S.games.filter(g => LAUNCHERS.includes(g.source));
+    const names = [...new Set(ls.map(g => g.source))];
+    $('[data-count="launchers"]').textContent = (ls.length === 1 ? '1 jogo' : ls.length + ' jogos') + (names.length ? ' · ' + names.join(', ') : '');
+  }
+  // sugestões da lista de jogos do Windows
+  {
+    const box = $('#suggestions'); box.replaceChildren();
+    const sug = S.suggestions || [];
+    $('#sugCard').style.display = sug.length ? '' : 'none';
+    for (const s of sug) {
+      const row = el('div', 'folder sug');
+      const txt = el('div', 'p');
+      txt.append(el('div', 'name', s.name), el('div', 'k', s.exe));
+      const add = el('button', 'btn small primary', 'Adicionar');
+      add.onclick = () => { add.disabled = true; send('addSuggestion', { exe: s.exe }); };
+      const ign = el('button', 'btn small ghost', 'Ignorar'); ign.title = 'Não sugerir mais este';
+      ign.onclick = () => send('ignoreSuggestion', { exe: s.exe });
+      row.append(icon('i-exe'), txt, add, ign);
+      box.append(row);
+    }
   }
   const box = $('#folders'); box.replaceChildren();
   const items = [...S.folders.map(p => ({ p, folder: true })), ...S.singles.map(p => ({ p, folder: false }))];
@@ -863,7 +900,8 @@ $('#btnHideAll').onclick = () => send('hideAll');
 function tabList() {
   const tabs = [{ key: 'all', label: 'Todos', test: () => true }];
   for (const c of S.collections || []) { const ids = new Set(c.games); tabs.push({ key: 'c:' + c.name, label: c.name, folder: true, test: g => ids.has(g.id) }); }
-  for (const s of ['Steam', 'Epic', 'Xbox']) tabs.push({ key: 's:' + s, label: s === 'Epic' ? 'Epic Games' : s, test: g => g.source === s });
+  // uma aba para cada loja ou launcher que tem jogos
+  for (const s of ['Steam', 'Epic', 'Xbox', ...LAUNCHERS]) if (s === 'Steam' || s === 'Epic' || s === 'Xbox' || S.games.some(g => g.source === s)) tabs.push({ key: 's:' + s, label: s === 'Epic' ? 'Epic Games' : s, test: g => g.source === s });
   for (const p of S.folders) tabs.push({ key: 'f:' + p, label: p.split(/[\\/]/).filter(Boolean).pop() || p, title: p, folder: true, test: g => g.group === p });
   tabs.push({ key: 'avulso', label: 'Avulsos', test: g => g.group === 'avulso' });
   return tabs.filter(t => t.key === 'all' || t.key.startsWith('f:') || S.games.some(t.test));

@@ -7,6 +7,9 @@ public enum SortMode { UltimoJogado, Nome, NomeZA, Instalacao, InstalacaoAntigos
 
 public enum GearCorner { Nenhum, SuperiorEsquerdo, SuperiorDireito, InferiorEsquerdo, InferiorDireito }
 
+/// <summary>Onde a grade de capas fica na vertical.</summary>
+public enum VerticalAlign { Topo, Meio, Embaixo }
+
 /// <summary>Minimalista: só a grade. Completo: abas no topo com "Todos" e as pastas criadas.</summary>
 public enum WallStyle { Minimalista, Completo }
 
@@ -32,6 +35,10 @@ public class AppConfig
     public bool UseSteam { get; set; } = true;
     public bool UseEpic { get; set; } = true;
     public bool UseXbox { get; set; } = true;
+    /// <summary>HoYoPlay, Riot, GOG e Ubisoft.</summary>
+    public bool UseLaunchers { get; set; } = true;
+    /// <summary>Sugestões (da lista de jogos do Windows) que o usuário dispensou.</summary>
+    public HashSet<string> IgnoredSuggestions { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>Pastas em que cada subpasta é um jogo.</summary>
     public List<string> GameFolders { get; set; } = new();
     /// <summary>Jogos avulsos: um .exe ou a pasta de um jogo.</summary>
@@ -45,6 +52,9 @@ public class AppConfig
     public string LabelColor { get; set; } = "#3A404C";
     public string TextColor { get; set; } = "#FFFFFF";
     public bool ShowNames { get; set; } = true;
+    /// <summary>Opacidade das capas, de 10 a 100%. Com o mouse em cima, a capa fica inteira.</summary>
+    public int IconOpacity { get; set; } = 100;
+    public VerticalAlign VerticalAlign { get; set; } = VerticalAlign.Topo;
     public int MaxCoverWidth { get; set; } = 150;
     public int MinCoverWidth { get; set; } = 80;
     public int Spacing { get; set; } = 26;

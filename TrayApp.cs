@@ -7,6 +7,15 @@ public sealed class TrayApp : ApplicationContext
 {
     public AppConfig Config { get; } = AppConfig.Load();
     public List<Game> Games { get; private set; } = new();
+    /// <summary>Jogos da lista do Windows que ainda não estão no mural.</summary>
+    public List<Suggestion> Suggestions { get; private set; } = new();
+
+    public void DismissSuggestion(string exe)
+    {
+        Config.IgnoredSuggestions.Add(exe);
+        Config.Save();
+        Suggestions = Suggestions.Where(s => !s.Exe.Equals(exe, StringComparison.OrdinalIgnoreCase)).ToList();
+    }
     public CoverCache Cache { get; } = new();
     public event Action<string>? Status;
     public event Action? GamesChanged;
@@ -136,6 +145,7 @@ public sealed class TrayApp : ApplicationContext
                 var games = await Task.Run(() => Library.LoadAsync(Config, progress, userAsked));
                 var sig = Signature(games);
                 Games = games;
+                try { Suggestions = await Task.Run(() => GameSuggestions.Find(Config, games)); } catch { Suggestions = new(); }
                 WatchLibraries();
                 if (sig != lastSignature || userAsked)
                 {

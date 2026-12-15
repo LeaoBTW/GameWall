@@ -154,14 +154,14 @@ public sealed class SettingsForm : Form
             // Dicionário: as chaves ficam com o mesmo nome das opções (a página usa esses nomes).
             config = new Dictionary<string, object?>
             {
-                ["UseSteam"] = Cfg.UseSteam, ["UseEpic"] = Cfg.UseEpic, ["UseXbox"] = Cfg.UseXbox, ["OnlineCovers"] = Cfg.OnlineCovers,
+                ["UseSteam"] = Cfg.UseSteam, ["UseEpic"] = Cfg.UseEpic, ["UseXbox"] = Cfg.UseXbox, ["UseLaunchers"] = Cfg.UseLaunchers, ["OnlineCovers"] = Cfg.OnlineCovers,
                 ["BackgroundColor"] = Cfg.BackgroundColor, ["BackgroundImage"] = Cfg.BackgroundImage, ["BackgroundDim"] = Cfg.BackgroundDim,
                 ["LabelColor"] = Cfg.LabelColor, ["TextColor"] = Cfg.TextColor, ["ShowNames"] = Cfg.ShowNames,
                 ["MaxCoverWidth"] = Cfg.MaxCoverWidth, ["MinCoverWidth"] = Cfg.MinCoverWidth, ["Spacing"] = Cfg.Spacing,
                 ["MarginLeft"] = Cfg.MarginLeft, ["MarginTop"] = Cfg.MarginTop, ["MarginRight"] = Cfg.MarginRight, ["MarginBottom"] = Cfg.MarginBottom,
                 ["Sort"] = Cfg.Sort.ToString(), ["Gear"] = Cfg.Gear.ToString(), ["DoubleClickToLaunch"] = Cfg.DoubleClickToLaunch,
                 ["Startup"] = IsStartupEnabled(),
-                ["Style"] = Cfg.Style.ToString(), ["ActiveTab"] = Cfg.ActiveTab, ["Theme"] = Cfg.Theme.ToString(), ["CardStyle"] = Cfg.CardStyle.ToString(), ["AllTabIndex"] = Cfg.AllTabIndex, ["Language"] = L.Lang,
+                ["Style"] = Cfg.Style.ToString(), ["ActiveTab"] = Cfg.ActiveTab, ["Theme"] = Cfg.Theme.ToString(), ["CardStyle"] = Cfg.CardStyle.ToString(), ["AllTabIndex"] = Cfg.AllTabIndex, ["Language"] = L.Lang, ["IconOpacity"] = Cfg.IconOpacity, ["VerticalAlign"] = Cfg.VerticalAlign.ToString(),
             },
             collections = Cfg.Collections.Select(c => new { c.Name, Games = c.Games }),
             themes = ThemeSpec.All.Select(t => new { id = t.Id.ToString(), t.Name, t.Description, t.Background, t.Label, t.Text, style = CardSpec.Of(t.Card).LabelStyle.ToString(), CardSpec.Of(t.Card).Radius, t.Gradient, t.Tint }),
@@ -169,6 +169,7 @@ public sealed class SettingsForm : Form
             screens = Screen.AllScreens.Select((s, i) => new { id = s.DeviceName, n = i + 1, x = s.Bounds.X, y = s.Bounds.Y, w = s.Bounds.Width, h = s.Bounds.Height, primary = s.Primary, on = Cfg.MonitorEnabled(s) }),
             folders = Cfg.GameFolders,
             singles = Cfg.SingleGames,
+            suggestions = app.Suggestions.Select(s => new { s.Exe, s.Name }),
             games = app.Games.OrderBy(g => g.DisplayName, StringComparer.CurrentCultureIgnoreCase).Select(g => new
             {
                 g.Id,
@@ -263,6 +264,16 @@ public sealed class SettingsForm : Form
                 using (var d = new OpenFileDialog { Title = L.T("Executável do jogo"), Filter = L.T("Programas (*.exe)|*.exe") })
                     if (d.ShowDialog(this) == DialogResult.OK && !Cfg.SingleGames.Contains(d.FileName, StringComparer.OrdinalIgnoreCase))
                     { Cfg.SingleGames.Add(d.FileName); Cfg.Save(); await app.RefreshAsync(false); }
+                break;
+            case "addSuggestion":
+            {
+                var exe = Str("exe");
+                if (File.Exists(exe) && !Cfg.SingleGames.Contains(exe, StringComparer.OrdinalIgnoreCase)) { Cfg.SingleGames.Add(exe); Cfg.Save(); await app.RefreshAsync(false); }
+                break;
+            }
+            case "ignoreSuggestion":
+                app.DismissSuggestion(Str("exe"));
+                SendState();
                 break;
             case "removeSource":
                 var p = Str("path");
@@ -402,12 +413,15 @@ public sealed class SettingsForm : Form
             case "UseSteam": Cfg.UseSteam = B(); rescan = true; break;
             case "UseEpic": Cfg.UseEpic = B(); rescan = true; break;
             case "UseXbox": Cfg.UseXbox = B(); rescan = true; break;
+            case "UseLaunchers": Cfg.UseLaunchers = B(); rescan = true; break;
             case "OnlineCovers": Cfg.OnlineCovers = B(); rescan = true; break;
             case "BackgroundColor": Cfg.BackgroundColor = S(); break;
             case "LabelColor": Cfg.LabelColor = S(); break;
             case "TextColor": Cfg.TextColor = S(); break;
             case "BackgroundDim": Cfg.BackgroundDim = Math.Clamp(I(), 0, 100); break;
             case "ShowNames": Cfg.ShowNames = B(); break;
+            case "IconOpacity": Cfg.IconOpacity = Math.Clamp(I(), 10, 100); break;
+            case "VerticalAlign": if (Enum.TryParse<VerticalAlign>(S(), out var va)) Cfg.VerticalAlign = va; break;
             case "MaxCoverWidth": Cfg.MaxCoverWidth = Math.Clamp(I(), 40, 500); break;
             case "MinCoverWidth": Cfg.MinCoverWidth = Math.Clamp(I(), 30, 400); break;
             case "Spacing": Cfg.Spacing = Math.Clamp(I(), 0, 150); break;
