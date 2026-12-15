@@ -56,8 +56,7 @@ public sealed class SettingsForm : Form
     {
         try
         {
-            var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(AppPaths.DataDir, "webview"));
-            await web.EnsureCoreWebView2Async(env);
+            await web.EnsureCoreWebView2Async(await AppWebView.Environment);
         }
         catch (Exception ex)
         {

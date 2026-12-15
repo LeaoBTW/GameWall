@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Mural</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; user-select: none; }
+  #bg { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  .c {
+    position: absolute;
+    transform-origin: 50% 60%;
+    transition: transform .18s cubic-bezier(.2, .8, .3, 1), filter .18s ease;
+    filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .45));
+    will-change: transform;
+  }
+  .c img { display: block; width: 100%; height: 100%; }
+  /* mouse em cima: sobe, cresce um pouco, sombra maior e um brilho leve, como na Steam */
+  .c.h {
+    z-index: 2;
+    transform: translateY(var(--lift)) scale(1.045);
+    filter: drop-shadow(0 14px 18px rgba(0, 0, 0, .6)) brightness(1.07);
+  }
+  #dbg { position: fixed; inset: 0; border: 12px solid red; pointer-events: none; display: none; }
+</style>
+</head>
+<body>
+<img id="bg" alt="">
+<div id="cards"></div>
+<div id="dbg"></div>
+<script>
+  // O programa manda tudo pronto: a imagem de fundo e onde cada capa vai (em pixels da tela).
+  let cards = [];
+  const box = document.getElementById('cards');
+  const bg = document.getElementById('bg');
+
+  chrome.webview.addEventListener('message', e => {
+    const m = e.data;
+    if (m.type === 'content') {
+      const r = window.devicePixelRatio || 1;
+      document.documentElement.style.setProperty('--lift', (-7 * m.scale / r) + 'px');
+      const items = m.cards.map(c => {
+        const d = document.createElement('div');
+        d.className = 'c';
+        d.style.cssText = `left:${c.x / r}px;top:${c.y / r}px;width:${c.w / r}px;height:${c.h / r}px`;
+        const img = new Image();
+        img.decoding = 'sync';
+        img.src = c.src;
+        d.append(img);
+        return d;
+      });
+      // troca só depois que o fundo novo carregou, para não piscar
+      const swap = () => { box.replaceChildren(...items); cards = items; };
+      if (bg.src.endsWith(m.bg)) swap();
+      else { bg.onload = swap; bg.src = m.bg; }
+      document.getElementById('dbg').style.display = m.debug ? 'block' : 'none';
+    } else if (m.type === 'hover') {
+      cards.forEach((d, i) => d.classList.toggle('h', i === m.index));
+    }
+  });
+  chrome.webview.postMessage({ type: 'ready' });
+</script>
+</body>
+</html>

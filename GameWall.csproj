@@ -11,11 +11,13 @@
     <RootNamespace>GameWall</RootNamespace>
     <Product>Mural de Jogos</Product>
     <ApplicationIcon>assets\muro.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
 
   <ItemGroup>
     <EmbeddedResource Include="assets\muro.ico" LogicalName="muro.ico" />
     <EmbeddedResource Include="ui\index.html" LogicalName="index.html" />
+    <EmbeddedResource Include="ui\wall.html" LogicalName="wall.html" />
   </ItemGroup>
 
   <ItemGroup>

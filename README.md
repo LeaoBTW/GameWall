@@ -13,7 +13,12 @@ Um duplo clique numa capa abre o jogo.
 - Engrenagem num canto da tela (você escolhe qual) que abre as configurações.
 - Fica no canto do relógio e refaz o mural quando a resolução ou os monitores mudam. Pode iniciar com o Windows.
 
-O papel de parede é uma imagem comum: não gasta processador enquanto você joga.
+- Estilos **Minimalista** (só as capas) e **Completo** (abas no topo com "Todos" e as pastas que você criar).
+- Passar o mouse numa capa faz ela subir um pouco, como na Steam.
+
+O mural é desenhado numa janela própria, na resolução exata de cada monitor (capas nítidas), e só anima a capa sob o mouse.
+Com os ícones da área de trabalho visíveis, a janela fica na camada atrás deles. Com os ícones escondidos, ela fica embaixo de todas as outras janelas: em algumas versões do Windows 11 a camada atrás dos ícones não é desenhada nesse caso.
+Uma imagem igual fica como papel de parede de reserva, para quando o programa está fechado.
 
 ## Como usar
 
@@ -34,7 +39,8 @@ Na primeira vez abre a janela de configurações. As mudanças entram no papel d
 | Epic, Xbox e pastas | `OtherScanners.cs` (`installations.jsonl` do launcher novo, `.GamingRoot` de cada disco, `MicrosoftGame.config`) |
 | Capas | `CoverService.cs` |
 | Desenho do mural | `Renderer.cs` |
-| Papel de parede por monitor | `Wallpaper.cs` (`IDesktopWallpaper`) |
+| Mural vivo (um por monitor) | `LiveWall.cs` + `ui/wall.html` (WebView2) |
+| Papel de parede de reserva | `Wallpaper.cs` (`IDesktopWallpaper`) |
 | Clique nas capas | `DesktopClicks.cs`: observa os cliques do mouse e só reage quando o clique cai na área de trabalho vazia (sem janela por cima e sem ícone no lugar) |
 | Interface | `ui/index.html` dentro de um WebView2 (`SettingsForm.cs`) |
 

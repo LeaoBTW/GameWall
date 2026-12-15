@@ -124,11 +124,18 @@ public sealed class DesktopClicks : IDisposable
     }
 
     /// <summary>O ponto mostra a área de trabalho (sem janela de programa por cima)?</summary>
+    static int debugLogs;
+
     bool IsDesktopAt(POINT pt)
     {
         var h = WindowFromPoint(pt);
         if (IsOwnWindow?.Invoke(h) == true) return true;
         var cls = ClassOf(h);
+        if (debugLogs < 15 && Environment.GetEnvironmentVariable("MURAL_DEBUG") == "1")
+        {
+            debugLogs++;
+            Log.Write($"Mouse em ({pt.X},{pt.Y}): janela {h} classe={cls} pai={GetParent(h)} classePai={ClassOf(GetParent(h))}");
+        }
         if (cls is "SHELLDLL_DefView" or "WorkerW" or "Progman") return true;
         return cls == "SysListView32" && ClassOf(GetParent(h)) == "SHELLDLL_DefView";
     }

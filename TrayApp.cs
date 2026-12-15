@@ -116,7 +116,8 @@ public sealed class TrayApp : ApplicationContext
                 clicks.DoubleClick = Config.DoubleClickToLaunch;
                 var visible = Library.Visible(Config, Games);
                 // Mural vivo (nítido, com animação e abas) por cima do papel de parede.
-                try { await live.UpdateAsync(Config, visible, Cache); } catch { live.Reset(); }
+                try { await live.UpdateAsync(Config, visible, Cache); Log.Write($"Mural vivo ativo={live.Active}"); }
+                catch (Exception ex) { Log.Write("Erro no mural vivo: " + ex); live.Reset(); }
                 // Imagem de reserva: aparece quando o programa está fechado.
                 var (cards, gears) = await Task.Run(() => Wallpaper.Apply(Config, visible, Cache));
                 staticCards = cards;

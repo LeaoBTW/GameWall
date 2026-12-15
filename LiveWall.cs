@@ -1,8 +1,21 @@
-using System.Diagnostics;
-using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
+using System.Text.Json;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
 
 namespace GameWall;
+
+/// <summary>Um só ambiente do WebView2 para o programa todo (mural e configurações).</summary>
+static class AppWebView
+{
+    static Task<CoreWebView2Environment>? env;
+    // O mural fica atrás da janela (transparente) da área de trabalho; sem isto o Chromium acha que está
+    // coberto e para de atualizar a imagem (a animação não aparece).
+    public static Task<CoreWebView2Environment> Environment =>
+        env ??= CoreWebView2Environment.CreateAsync(null, Path.Combine(AppPaths.DataDir, "webview"),
+            new CoreWebView2EnvironmentOptions("--disable-features=CalculateNativeWinOcclusion --disable-backgrounding-occluded-windows"));
+}
 
 /// <summary>Coloca uma janela na camada do papel de parede: atrás dos ícones da área de trabalho.</summary>
 static class DesktopHost
@@ -15,6 +28,7 @@ static class DesktopHost
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc proc, IntPtr l);
     delegate bool EnumProc(IntPtr h, IntPtr l);
     [DllImport("user32.dll")] static extern IntPtr SetParent(IntPtr child, IntPtr parent);
+    [DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr h);
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
     [DllImport("user32.dll")] static extern bool ScreenToClient(IntPtr h, ref POINT p);
@@ -25,35 +39,54 @@ static class DesktopHost
     const int GWL_STYLE = -16, GWL_EXSTYLE = -20;
     const long WS_CHILD = 0x40000000, WS_POPUP = 0x80000000, WS_CLIPSIBLINGS = 0x04000000;
     const long WS_EX_LAYERED = 0x80000, WS_EX_TOOLWINDOW = 0x80, WS_EX_NOACTIVATE = 0x08000000;
-    const uint SWP_NOACTIVATE = 0x10, SWP_SHOWWINDOW = 0x40;
+    const uint SWP_NOACTIVATE = 0x10, SWP_SHOWWINDOW = 0x40, SWP_NOMOVE = 0x2, SWP_NOSIZE = 0x1;
+    static readonly IntPtr HWND_BOTTOM = new(1);
+
+    /// <summary>Ícones da área de trabalho escondidos (botão direito › Exibir › Mostrar ícones)?</summary>
+    public static bool IconsHidden =>
+        Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "HideIcons", 0) is int v && v != 0;
+
+    /// <summary>
+    /// Sem ícones na área de trabalho, o mural é uma janela comum que fica sempre embaixo de todas as outras.
+    /// (Em algumas versões do Windows 11, a camada atrás dos ícones não é desenhada quando eles estão escondidos.)
+    /// </summary>
+    public static bool AttachBottom(IntPtr hwnd, Rectangle screenBounds)
+    {
+        var ex = (long)GetWindowLongPtr(hwnd, GWL_EXSTYLE) | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
+        SetWindowLongPtr(hwnd, GWL_EXSTYLE, (IntPtr)ex);
+        SetWindowPos(hwnd, HWND_BOTTOM, screenBounds.X, screenBounds.Y, screenBounds.Width, screenBounds.Height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        ShowWindow(hwnd, 4 /*SW_SHOWNOACTIVATE*/);
+        Log.Write($"AttachBottom hwnd={hwnd} {screenBounds}");
+        return true;
+    }
 
     /// <summary>Encaixa a janela no papel de parede, na posição do monitor. Falso se o Windows não permitir.</summary>
     public static bool Attach(IntPtr hwnd, Rectangle screenBounds)
     {
         var progman = FindWindow("Progman", null);
         if (progman == IntPtr.Zero) return false;
-        // Pede ao Explorer para criar a camada WorkerW (atrás dos ícones).
-        SendMessageTimeout(progman, 0x052C, 0xD, 1, 0, 1000, out _);
 
-        var style = (long)GetWindowLongPtr(hwnd, GWL_STYLE);
-        SetWindowLongPtr(hwnd, GWL_STYLE, (IntPtr)((style & ~WS_POPUP) | WS_CHILD | WS_CLIPSIBLINGS));
-        var ex = (long)GetWindowLongPtr(hwnd, GWL_EXSTYLE);
-        SetWindowLongPtr(hwnd, GWL_EXSTYLE, (IntPtr)(ex | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE));
-
-        IntPtr parent, insertAfter;
         var defView = FindWindowEx(progman, IntPtr.Zero, "SHELLDLL_DefView", null);
-        if (defView != IntPtr.Zero)
+        var raised = defView != IntPtr.Zero;
+        // Pede ao Explorer a camada WorkerW (uma vez só: pedir de novo com outros valores desfaz a camada).
+        if (!raised || FindWindowEx(progman, IntPtr.Zero, "WorkerW", null) == IntPtr.Zero)
+            SendMessageTimeout(progman, 0x052C, 0xD, 1, 0, 1000, out _);
+
+        var ex = (long)GetWindowLongPtr(hwnd, GWL_EXSTYLE) | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
+        IntPtr parent, insertAfter;
+        if (raised)
         {
             // Windows 11 24H2 em diante: ícones (DefView) e papel de parede (WorkerW) são filhos do Progman.
-            // A janela fica entre os dois. Precisa ser "layered" para aparecer nessa camada.
-            SetWindowLongPtr(hwnd, GWL_EXSTYLE, (IntPtr)((long)GetWindowLongPtr(hwnd, GWL_EXSTYLE) | WS_EX_LAYERED));
+            // A janela fica entre os dois; precisa ser "layered" e o conteúdo precisa vir do DirectX (WebView2).
+            SetWindowLongPtr(hwnd, GWL_EXSTYLE, (IntPtr)(ex | WS_EX_LAYERED));
             SetLayeredWindowAttributes(hwnd, 0, 255, 2 /*LWA_ALPHA*/);
             parent = progman;
-            insertAfter = defView; // logo abaixo dos ícones
+            insertAfter = defView;
         }
         else
         {
             // Windows 10 e 11 antigos: o WorkerW que vem depois do que tem os ícones.
+            SetWindowLongPtr(hwnd, GWL_EXSTYLE, (IntPtr)ex);
             var worker = IntPtr.Zero;
             EnumWindows((h, _) =>
             {
@@ -63,34 +96,49 @@ static class DesktopHost
             }, IntPtr.Zero);
             if (worker == IntPtr.Zero) return false;
             parent = worker;
-            insertAfter = IntPtr.Zero; // HWND_TOP dentro do WorkerW
+            insertAfter = IntPtr.Zero;
         }
 
-        if (SetParent(hwnd, parent) == IntPtr.Zero && Marshal.GetLastWin32Error() != 0) { }
+        var style = (long)GetWindowLongPtr(hwnd, GWL_STYLE);
+        SetWindowLongPtr(hwnd, GWL_STYLE, (IntPtr)((style & ~WS_POPUP) | WS_CHILD | WS_CLIPSIBLINGS));
+        SetParent(hwnd, parent);
+        if (GetParent(hwnd) != parent) { Log.Write($"Attach falhou: pai={GetParent(hwnd)} esperado={parent}"); return false; }
+
         var p = new POINT { X = screenBounds.X, Y = screenBounds.Y };
         ScreenToClient(parent, ref p);
         SetWindowPos(hwnd, insertAfter, p.X, p.Y, screenBounds.Width, screenBounds.Height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
-        ShowWindow(hwnd, 8 /*SW_SHOWNA*/);
+        if (raised)
+        {
+            // O papel de parede do sistema fica sempre por último.
+            var worker = FindWindowEx(progman, IntPtr.Zero, "WorkerW", null);
+            if (worker != IntPtr.Zero) SetWindowPos(worker, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        }
+        ShowWindow(hwnd, 5 /*SW_SHOW*/);
+        Log.Write($"Attach hwnd={hwnd} pai={parent} raised={raised} pos=({p.X},{p.Y}) {screenBounds.Size}");
         return true;
     }
 }
 
-/// <summary>Mural vivo de um monitor: desenha o fundo e as capas, e anima a capa sob o mouse.</summary>
+/// <summary>Mural vivo de um monitor: um WebView2 mostra o fundo e as capas; o mouse em cima faz a capa subir.</summary>
 sealed class WallWindow : Form
 {
+    const string Host = "https://mural.wall/";
+    static readonly bool Debug = System.Environment.GetEnvironmentVariable("MURAL_DEBUG") == "1";
+
     public Rectangle ScreenBounds { get; }
     public Rectangle Work { get; }
     public bool Primary { get; }
     public bool Attached { get; private set; }
 
+    readonly WebView2 web = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.Black };
+    CoreWebView2? core;
+    bool pageReady;
+
     WallLayout? layout;
-    Dictionary<CardHit, Bitmap> cardBitmaps = new();
-    readonly Dictionary<CardHit, float> anim = new();
-    CardHit? hovered;
-    readonly System.Windows.Forms.Timer timer = new() { Interval = 15 };
-    readonly Stopwatch clock = Stopwatch.StartNew();
-    long lastTick;
-    const float AnimMs = 140;
+    byte[] bgPng = Array.Empty<byte>();
+    List<byte[]> cardPngs = new();
+    int version;
+    int hovered = -1;
 
     public WallWindow(Screen screen)
     {
@@ -105,29 +153,115 @@ sealed class WallWindow : Form
         AutoScaleMode = AutoScaleMode.None;
         Bounds = ScreenBounds;
         BackColor = Color.Black;
-        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.Opaque, true);
-        timer.Tick += (_, _) => Animate();
+        Controls.Add(web);
     }
 
     protected override bool ShowWithoutActivation => true;
 
-    public bool AttachToDesktop()
+    /// <summary>Modo "embaixo de tudo" (ícones escondidos) em vez da camada atrás dos ícones.</summary>
+    public bool BottomMode { get; } = DesktopHost.IconsHidden;
+
+    const int WM_WINDOWPOSCHANGING = 0x46, WM_MOUSEACTIVATE = 0x21, MA_NOACTIVATE = 3;
+    [StructLayout(LayoutKind.Sequential)]
+    struct WINDOWPOS { public IntPtr hwnd, hwndInsertAfter; public int x, y, cx, cy; public uint flags; }
+
+    protected override void WndProc(ref Message m)
     {
-        _ = Handle;
-        Attached = DesktopHost.Attach(Handle, ScreenBounds);
-        return Attached;
+        if (BottomMode && Attached)
+        {
+            if (m.Msg == WM_MOUSEACTIVATE) { m.Result = MA_NOACTIVATE; return; } // clicar não traz para frente
+            if (m.Msg == WM_WINDOWPOSCHANGING)
+            {
+                // sempre a última janela da pilha, atrás de todos os programas
+                var wp = Marshal.PtrToStructure<WINDOWPOS>(m.LParam);
+                wp.hwndInsertAfter = new IntPtr(1);
+                wp.flags &= ~0x0004u; // tira SWP_NOZORDER
+                Marshal.StructureToPtr(wp, m.LParam, false);
+            }
+        }
+        base.WndProc(ref m);
     }
 
-    /// <summary>Troca o conteúdo (já desenhado em segundo plano).</summary>
-    public void SetContent(WallLayout newLayout, Dictionary<CardHit, Bitmap> bitmaps)
+    public async Task<bool> AttachAsync()
+    {
+        _ = Handle;
+        Attached = BottomMode ? DesktopHost.AttachBottom(Handle, ScreenBounds) : DesktopHost.Attach(Handle, ScreenBounds);
+        if (!Attached) return false;
+        // O WebView2 só desenha se o formulário estiver "visível" para o WinForms.
+        Show();
+        Bounds = BottomMode ? ScreenBounds : Bounds;
+        try
+        {
+            await web.EnsureCoreWebView2Async(await AppWebView.Environment);
+        }
+        catch (Exception ex)
+        {
+            Log.Write("WebView2 do mural falhou: " + ex.Message);
+            Attached = false;
+            return false;
+        }
+        core = web.CoreWebView2;
+        core.Settings.AreDefaultContextMenusEnabled = false;
+        core.Settings.AreDevToolsEnabled = false;
+        core.Settings.IsStatusBarEnabled = false;
+        core.Settings.IsZoomControlEnabled = false;
+        core.AddWebResourceRequestedFilter(Host + "*", CoreWebView2WebResourceContext.All);
+        core.WebResourceRequested += OnResource;
+        core.WebMessageReceived += (_, e) =>
+        {
+            if (e.WebMessageAsJson.Contains("\"ready\"")) { pageReady = true; PostContent(); }
+        };
+        core.Navigate(Host + "wall.html");
+        return true;
+    }
+
+    void OnResource(object? s, CoreWebView2WebResourceRequestedEventArgs e)
+    {
+        var path = new Uri(e.Request.Uri).AbsolutePath;
+        byte[]? body = null;
+        var type = "image/png";
+        if (path == "/wall.html")
+        {
+            using var rs = typeof(WallWindow).Assembly.GetManifestResourceStream("wall.html")!;
+            using var ms = new MemoryStream();
+            rs.CopyTo(ms);
+            body = ms.ToArray();
+            type = "text/html; charset=utf-8";
+        }
+        else if (path == "/fundo.png") body = bgPng;
+        else if (path.StartsWith("/capa/") && int.TryParse(path[6..], out var i) && i >= 0 && i < cardPngs.Count) body = cardPngs[i];
+
+        e.Response = body == null
+            ? core!.Environment.CreateWebResourceResponse(null, 404, "Not Found", "")
+            : core!.Environment.CreateWebResourceResponse(new MemoryStream(body), 200, "OK", $"Content-Type: {type}\nCache-Control: no-store");
+    }
+
+    /// <summary>Troca o conteúdo (já desenhado e codificado em segundo plano).</summary>
+    public void SetContent(WallLayout newLayout, byte[] background, List<byte[]> cards)
     {
         var old = layout;
         layout = newLayout;
-        cardBitmaps = bitmaps;
-        anim.Clear();
-        hovered = null;
+        bgPng = background;
+        cardPngs = cards;
+        hovered = -1;
+        version++;
         old?.Dispose();
-        Invalidate();
+        PostContent();
+    }
+
+    void PostContent()
+    {
+        if (!pageReady || core == null || layout == null) return;
+        var msg = new
+        {
+            type = "content",
+            bg = $"{Host}fundo.png?v={version}",
+            scale = layout.Scale,
+            debug = Debug,
+            cards = layout.Cards.Select((c, i) => new { x = c.Bounds.X, y = c.Bounds.Y, w = c.Bounds.Width, h = c.Bounds.Height, src = $"{Host}capa/{i}?v={version}" }),
+        };
+        core.PostWebMessageAsJson(JsonSerializer.Serialize(msg));
+        Log.Write($"Mural {Handle}: {layout.Cards.Count} capas enviadas");
     }
 
     public WallLayout? Layout => layout;
@@ -147,73 +281,21 @@ sealed class WallWindow : Form
     /// <summary>Mouse em cima (ou null quando saiu da área de trabalho).</summary>
     public void SetHover(Point? screen)
     {
-        CardHit? now = null;
+        var now = -1;
         if (screen is { } s && layout != null && ScreenBounds.Contains(s))
         {
             var p = ToClient(s);
-            now = layout.Cards.FirstOrDefault(c => c.Bounds.Contains(p));
+            now = layout.Cards.FindIndex(c => c.Bounds.Contains(p));
         }
         if (now == hovered) return;
         hovered = now;
-        if (now != null && !anim.ContainsKey(now)) anim[now] = 0;
-        if (!timer.Enabled) { lastTick = clock.ElapsedMilliseconds; timer.Start(); }
-    }
-
-    void Animate()
-    {
-        var nowMs = clock.ElapsedMilliseconds;
-        var step = (nowMs - lastTick) / AnimMs;
-        lastTick = nowMs;
-        foreach (var c in anim.Keys.ToList())
-        {
-            var target = c == hovered ? 1f : 0f;
-            var v = anim[c];
-            var nv = target > v ? Math.Min(1, v + step) : Math.Max(0, v - step);
-            if (nv != v) InvalidateCard(c);
-            if (nv <= 0 && target == 0) anim.Remove(c); else anim[c] = nv;
-        }
-        if (anim.Count == 0 || anim.All(kv => kv.Value == (kv.Key == hovered ? 1f : 0f))) timer.Stop();
-    }
-
-    void InvalidateCard(CardHit c)
-    {
-        var m = Renderer.HoverMargin(c.Bounds, layout?.Scale ?? 1);
-        var r = c.Bounds;
-        r.Inflate(m, m);
-        Invalidate(r);
-    }
-
-    protected override void OnPaint(PaintEventArgs e)
-    {
-        var g = e.Graphics;
-        var clip = e.ClipRectangle;
-        if (layout == null) { g.Clear(Color.Black); return; }
-
-        g.CompositingMode = CompositingMode.SourceCopy;
-        g.DrawImage(layout.Background, clip, clip, GraphicsUnit.Pixel);
-        g.CompositingMode = CompositingMode.SourceOver;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-
-        // Primeiro as capas paradas; as que estão levantadas por cima.
-        foreach (var c in layout.Cards)
-        {
-            if (anim.ContainsKey(c)) continue;
-            var m = Renderer.HoverMargin(c.Bounds, layout.Scale);
-            var r = c.Bounds; r.Inflate(m, m);
-            if (!r.IntersectsWith(clip) || !cardBitmaps.TryGetValue(c, out var bmp)) continue;
-            Renderer.DrawCard(g, bmp, c.Bounds, 0, layout.Scale);
-        }
-        foreach (var (c, t) in anim.OrderBy(kv => kv.Value))
-            if (cardBitmaps.TryGetValue(c, out var bmp))
-                Renderer.DrawCard(g, bmp, c.Bounds, t, layout.Scale);
+        if (pageReady && core != null) core.PostWebMessageAsJson($"{{\"type\":\"hover\",\"index\":{now}}}");
     }
 
     protected override void Dispose(bool disposing)
     {
         if (disposing)
         {
-            timer.Dispose();
             layout?.Dispose();
             layout = null;
         }
@@ -225,25 +307,31 @@ sealed class WallWindow : Form
 sealed class LiveWall : IDisposable
 {
     readonly List<WallWindow> windows = new();
-    readonly Dictionary<string, Bitmap> cardCache = new(); // capas prontas, reaproveitadas entre atualizações
+    readonly Dictionary<string, byte[]> cardCache = new(); // capas prontas (PNG), reaproveitadas entre atualizações
+    bool creating;
     public bool Active => windows.Count > 0 && windows.All(w => w.Attached && !w.IsDisposed);
 
     static string CardKey(Game g, Size s, AppConfig cfg) =>
         $"{g.Id}|{s.Width}x{s.Height}|{g.CoverPath}|{g.DisplayName}|{g.Installing}|{(g.Progress is { } p ? (int)(p * 100) : -1)}|{cfg.LabelColor}|{cfg.TextColor}|{cfg.ShowNames}";
 
-    void EnsureWindows()
+    async Task EnsureWindowsAsync()
     {
         var screens = Screen.AllScreens;
-        var same = windows.Count == screens.Length && windows.All(w => !w.IsDisposed && w.Attached && screens.Any(s => s.Bounds == w.ScreenBounds && s.WorkingArea.Size == w.Work.Size));
-        if (same) return;
-        foreach (var w in windows) w.Dispose();
-        windows.Clear();
-        foreach (var s in screens)
+        var bottom = DesktopHost.IconsHidden;
+        var same = windows.Count == screens.Length && windows.All(w => !w.IsDisposed && w.Attached && w.BottomMode == bottom && screens.Any(s => s.Bounds == w.ScreenBounds && s.WorkingArea.Size == w.Work.Size));
+        if (same || creating) return;
+        creating = true;
+        try
         {
-            var w = new WallWindow(s);
-            if (!w.AttachToDesktop()) { w.Dispose(); continue; }
-            windows.Add(w);
+            Reset();
+            foreach (var s in screens)
+            {
+                var w = new WallWindow(s);
+                if (!await w.AttachAsync()) { w.Dispose(); continue; }
+                windows.Add(w);
+            }
         }
+        finally { creating = false; }
     }
 
     public void Reset()
@@ -252,51 +340,55 @@ sealed class LiveWall : IDisposable
         windows.Clear();
     }
 
+    static byte[] Png(Bitmap b)
+    {
+        using var ms = new MemoryStream();
+        b.Save(ms, ImageFormat.Png);
+        return ms.ToArray();
+    }
+
     /// <summary>Redesenha tudo. O trabalho pesado roda em segundo plano.</summary>
     public async Task UpdateAsync(AppConfig cfg, IReadOnlyList<Game> visible, CoverCache cache)
     {
-        EnsureWindows();
+        await EnsureWindowsAsync();
         if (windows.Count == 0) return;
 
         var jobs = windows.Select(w => (w, bounds: w.ScreenBounds, work: w.Work, primary: w.Primary)).ToList();
         var tab = cfg.ActiveTab;
         var results = await Task.Run(() =>
         {
-            var list = new List<(WallWindow w, WallLayout layout, Dictionary<CardHit, Bitmap> bmps)>();
+            var list = new List<(WallWindow w, WallLayout layout, byte[] bg, List<byte[]> cards)>();
             var used = new HashSet<string>();
             foreach (var (w, bounds, work, primary) in jobs)
             {
                 var layout = Renderer.BuildLayout(visible, cfg, bounds.Size, work, cache, primary, tab);
-                var bmps = new Dictionary<CardHit, Bitmap>();
+                var bg = Png(layout.Background);
+                var pngs = new List<byte[]>();
                 foreach (var c in layout.Cards)
                 {
                     var key = CardKey(c.Game, c.Bounds.Size, cfg);
                     used.Add(key);
-                    Bitmap? bmp;
-                    lock (cardCache)
-                        if (!cardCache.TryGetValue(key, out bmp)) bmp = null;
-                    if (bmp == null)
+                    byte[]? png;
+                    lock (cardCache) cardCache.TryGetValue(key, out png);
+                    if (png == null)
                     {
-                        bmp = Renderer.CardBitmap(c.Game, c.Bounds.Size, cfg, cache);
-                        lock (cardCache) cardCache[key] = bmp;
+                        using var bmp = Renderer.CardBitmap(c.Game, c.Bounds.Size, cfg, cache);
+                        png = Png(bmp);
+                        lock (cardCache) cardCache[key] = png;
                     }
-                    bmps[c] = bmp;
+                    pngs.Add(png);
                 }
-                list.Add((w, layout, bmps));
+                list.Add((w, layout, bg, pngs));
             }
             return (list, used);
         });
 
-        foreach (var (w, layout, bmps) in results.list)
-            if (!w.IsDisposed) w.SetContent(layout, bmps); else layout.Dispose();
+        foreach (var (w, layout, bg, cards) in results.list)
+            if (!w.IsDisposed) w.SetContent(layout, bg, cards); else layout.Dispose();
 
-        // Libera capas que não aparecem mais.
         lock (cardCache)
             foreach (var k in cardCache.Keys.Where(k => !results.used.Contains(k)).ToList())
-            {
-                cardCache[k].Dispose();
                 cardCache.Remove(k);
-            }
     }
 
     public object? HitTest(Point screen)
@@ -311,15 +403,13 @@ sealed class LiveWall : IDisposable
         foreach (var w in windows) if (!w.IsDisposed) w.SetHover(screen);
     }
 
-    public bool IsOwnWindow(IntPtr h) => windows.Any(w => !w.IsDisposed && w.IsHandleCreated && w.Handle == h);
+    [DllImport("user32.dll")] static extern bool IsChild(IntPtr parent, IntPtr child);
+
+    public bool IsOwnWindow(IntPtr h) => windows.Any(w => !w.IsDisposed && w.IsHandleCreated && (w.Handle == h || IsChild(w.Handle, h)));
 
     public void Dispose()
     {
         Reset();
-        lock (cardCache)
-        {
-            foreach (var b in cardCache.Values) b.Dispose();
-            cardCache.Clear();
-        }
+        lock (cardCache) cardCache.Clear();
     }
 }
