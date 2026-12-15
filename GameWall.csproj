@@ -10,6 +10,9 @@
     <AssemblyName>GameWall</AssemblyName>
     <RootNamespace>GameWall</RootNamespace>
     <Product>GameWall</Product>
+    <Version>1.0.0</Version>
+    <Company>LeaoBTW</Company>
+    <Description>Seus jogos instalados como papel de parede do Windows</Description>
     <ApplicationIcon>assets\muro.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
