@@ -122,6 +122,7 @@ public sealed class TrayApp : ApplicationContext
                 var (cards, gears) = await Task.Run(() => Wallpaper.Apply(Config, visible, Cache));
                 staticCards = cards;
                 staticGears = gears;
+                Config.Save(); // pode ter guardado o papel de parede original de algum monitor
             } while (applyAgain);
             Status?.Invoke("Papel de parede atualizado.");
         }

@@ -39,11 +39,13 @@ public static class Wallpaper
         var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss-fff");
         var written = new List<string>();
         var hits = new List<CardHit>();
+        var usedCom = false; // funcionou o jeito por monitor (mesmo que todos estejam sem mural)
 
         try
         {
             var dw = (IDesktopWallpaper)new DesktopWallpaperClass();
             dw.SetPosition(Position.Fill);
+            usedCom = true;
             var n = dw.GetMonitorDevicePathCount();
             for (uint i = 0; i < n; i++)
             {
@@ -52,6 +54,23 @@ public static class Wallpaper
                 var bounds = Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom);
                 if (bounds.Width <= 0 || bounds.Height <= 0) continue; // monitor desligado
 
+                string current = "";
+                try { current = dw.GetWallpaper(id) ?? ""; } catch { }
+                var ours = current.StartsWith(AppPaths.Wallpapers, StringComparison.OrdinalIgnoreCase);
+                var screen = Screen.AllScreens.FirstOrDefault(s => s.Bounds == bounds);
+                if (screen != null && !cfg.MonitorEnabled(screen))
+                {
+                    // Monitor sem mural: devolve o papel de parede que ele tinha antes.
+                    if (ours)
+                    {
+                        var original = cfg.OriginalWallpapers.GetValueOrDefault(id, "");
+                        try { dw.SetWallpaper(id, File.Exists(original) ? original : ""); } catch { }
+                    }
+                    continue;
+                }
+                if (!ours && current != "")
+                    lock (cfg) cfg.OriginalWallpapers[id] = current; // guarda o papel de parede original
+
                 var path = RenderMonitor(cfg, games, cache, bounds, $"mural-{i}-{stamp}.bmp", hits, gears);
                 dw.SetWallpaper(id, path);
                 written.Add(path);
@@ -59,7 +78,7 @@ public static class Wallpaper
         }
         catch (Exception) { /* sem IDesktopWallpaper: usa o método antigo abaixo */ }
 
-        if (written.Count == 0)
+        if (written.Count == 0 && cfg.MonitorEnabled(Screen.PrimaryScreen!) && !usedCom)
         {
             hits.Clear();
             gears.Clear();
@@ -82,8 +101,9 @@ public static class Wallpaper
         var wa = screen?.WorkingArea ?? bounds;
         var work = new Rectangle(wa.X - bounds.X, wa.Y - bounds.Y, wa.Width, wa.Height);
 
-        // A engrenagem aparece só no monitor principal.
-        var primary = screen?.Primary ?? bounds == Screen.PrimaryScreen!.Bounds;
+        // A engrenagem aparece só num monitor: o principal, ou o primeiro com mural se o principal estiver sem.
+        var gearScreen = Screen.PrimaryScreen is { } ps && cfg.MonitorEnabled(ps) ? ps : Screen.AllScreens.FirstOrDefault(cfg.MonitorEnabled);
+        var primary = gearScreen != null && gearScreen.Bounds == bounds;
         var result = Renderer.Render(games, cfg, bounds.Size, work, cache, primary);
         if (result.Gear is { } gr) gears.Add(new Rectangle(gr.X + bounds.X, gr.Y + bounds.Y, gr.Width, gr.Height));
         var path = Path.Combine(AppPaths.Wallpapers, file);

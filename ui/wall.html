@@ -20,6 +20,20 @@
     transform: translateY(var(--lift)) scale(1.045);
     filter: drop-shadow(0 14px 18px rgba(0, 0, 0, .6)) brightness(1.07);
   }
+  /* contorno em volta só da capa (tema Xbox) */
+  .c::after {
+    content: ''; position: absolute; left: -4px; top: -4px; right: -4px; height: calc(var(--ch) + 8px);
+    border-radius: calc(var(--r) + 4px); border: 3px solid transparent; transition: border-color .15s; pointer-events: none;
+  }
+
+  /* temas */
+  body.t-Steam .c.h { transform: translateY(var(--lift)) scale(1.04); filter: drop-shadow(0 0 16px rgba(102, 192, 244, .55)) brightness(1.12); }
+  body.t-Epic .c { transition: transform .22s ease, filter .22s ease; }
+  body.t-Epic .c.h { transform: scale(1.035); filter: drop-shadow(0 10px 22px rgba(0, 0, 0, .7)) brightness(1.14); }
+  body.t-Xbox .c.h { transform: scale(1.06); filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .65)); }
+  body.t-Xbox .c.h::after { border-color: #107c10; }
+  body.t-Claro .c { filter: drop-shadow(0 3px 6px rgba(20, 30, 50, .18)); }
+  body.t-Claro .c.h { filter: drop-shadow(0 14px 20px rgba(20, 30, 50, .28)); }
   #dbg { position: fixed; inset: 0; border: 12px solid red; pointer-events: none; display: none; }
 </style>
 </head>
@@ -38,10 +52,11 @@
     if (m.type === 'content') {
       const r = window.devicePixelRatio || 1;
       document.documentElement.style.setProperty('--lift', (-7 * m.scale / r) + 'px');
+      document.body.className = 't-' + m.theme;
       const items = m.cards.map(c => {
         const d = document.createElement('div');
         d.className = 'c';
-        d.style.cssText = `left:${c.x / r}px;top:${c.y / r}px;width:${c.w / r}px;height:${c.h / r}px`;
+        d.style.cssText = `left:${c.x / r}px;top:${c.y / r}px;width:${c.w / r}px;height:${c.h / r}px;--ch:${c.ch / r}px;--r:${c.rad / r}px`;
         const img = new Image();
         img.decoding = 'sync';
         img.src = c.src;

@@ -150,6 +150,37 @@
   .folder-games .mini img { width: 100%; height: 100%; object-fit: cover; }
   .folder-games .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+  /* temas prontos */
+  .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+  .themes button { border: 1px solid var(--line2); background: var(--panel2); border-radius: 10px; padding: 8px; cursor: pointer; text-align: left;
+    display: flex; flex-direction: column; gap: 2px; transition: .15s; color: inherit; font: inherit; }
+  .themes button:hover { border-color: #4a5164; }
+  .themes button.on { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-bg); }
+  .themes b { font-weight: 600; margin-top: 6px; font-size: 13px; }
+  .themes span { font-size: 11.5px; color: var(--muted); line-height: 1.3; }
+  .tprev { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; padding: 8px 8px 6px; border-radius: 6px; height: 74px; box-sizing: border-box; }
+  .tprev .tc { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .tprev .cv { aspect-ratio: 2/3; position: relative; overflow: hidden; }
+  .tprev .cv::before { content: ''; position: absolute; inset: 0; background: linear-gradient(160deg, #c5704d, #5b3a6b 55%, #24324a); }
+  .tprev .tc:nth-child(2) .cv::before { background: linear-gradient(160deg, #5aa0c8, #2c4d7a 55%, #1c2235); }
+  .tprev .tc:nth-child(3) .cv::before { background: linear-gradient(160deg, #8fc46a, #3f6b3a 55%, #1d2a1c); }
+  .tprev .lb { height: 5px; border-radius: 1px; }
+  .tprev .ln { height: 3px; border-radius: 2px; opacity: .85; }
+  .tprev .ln.short { width: 55%; opacity: .45; }
+  .tprev .ov { position: absolute; left: 0; right: 0; bottom: 0; height: 45%; background: linear-gradient(transparent, rgba(0,0,0,.85)); }
+  .tprev .ov i { position: absolute; left: 12%; right: 25%; bottom: 10%; height: 3px; background: #fff; border-radius: 2px; }
+
+  /* monitores */
+  .monitors { position: relative; height: 130px; margin: 4px 0 2px; }
+  .mon { position: absolute; border: 2px solid var(--line2); background: var(--panel2); border-radius: 6px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; transition: .15s; box-sizing: border-box; color: var(--muted); }
+  .mon:hover { border-color: #4a5164; }
+  .mon.on { border-color: var(--accent); background: var(--accent-bg); color: var(--text); }
+  .mon b { font-size: 20px; font-weight: 600; }
+  .mon small { font-size: 11px; }
+  .mon .st { font-size: 11px; font-weight: 600; }
+  .mon.on .st { color: var(--accent2); }
+
   /* estilo do mural */
   .styles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .styles button { border: 1px solid var(--line2); background: var(--panel2); border-radius: 10px; padding: 12px; cursor: pointer; text-align: left;
@@ -274,9 +305,21 @@
     <!-- MURAL -->
     <section class="page on" id="p-mural">
       <h2>Aparência do mural</h2>
-      <p class="sub">Cores, fundo e tamanho das capas. A prévia mostra o monitor principal.</p>
+      <p class="sub">Tema, monitores, cores e tamanho das capas. A prévia mostra o monitor principal.</p>
       <div class="two">
         <div>
+          <div class="card">
+            <h3>Tema</h3>
+            <div class="themes" id="themes"></div>
+            <p class="hint-line">Escolher um tema troca as cores; depois dá para ajustar cada uma em "Fundo" e "Capas".</p>
+          </div>
+
+          <div class="card">
+            <h3>Monitores</h3>
+            <div class="monitors" id="monitors"></div>
+            <p class="hint-line" id="monHint">Clique num monitor para ligar ou desligar o mural nele.</p>
+          </div>
+
           <div class="card">
             <h3>Estilo</h3>
             <div class="styles" id="styles">
@@ -483,6 +526,60 @@ function renderConfig() {
   $$('#corner button').forEach(b => b.classList.toggle('on', b.dataset.c === c.Gear));
   renderStyle();
 }
+
+// temas prontos: miniatura desenhada com as cores e o jeito de cada tema
+function themePreview(t) {
+  const p = el('div', 'tprev');
+  p.style.background = t.gradient ? `linear-gradient(${t.tint || t.background}, ${t.background} 70%)` : t.background;
+  const rad = Math.max(1, Math.round(t.radius * 30)) + 'px';
+  for (let i = 0; i < 3; i++) {
+    const c = el('div', 'tc');
+    const cv = el('div', 'cv'); cv.style.borderRadius = rad;
+    c.append(cv);
+    if (t.style === 'Faixa') { const lb = el('div', 'lb'); lb.style.background = t.label; lb.style.marginTop = '-2px'; cv.style.borderRadius = `${rad} ${rad} 0 0`; lb.style.borderRadius = `0 0 ${rad} ${rad}`; c.append(lb); }
+    else if (t.style === 'Abaixo') { const ln = el('div', 'ln'); ln.style.background = t.text; ln.style.margin = '1px auto 0'; ln.style.width = '70%'; c.append(ln); }
+    else if (t.style === 'AbaixoComLoja') { const a = el('div', 'ln'), b = el('div', 'ln short'); a.style.background = b.style.background = t.text; c.append(a, b); }
+    else { const ov = el('div', 'ov'); ov.append(el('i')); cv.append(ov); }
+    p.append(c);
+  }
+  return p;
+}
+function renderThemes() {
+  const box = $('#themes'); box.replaceChildren();
+  for (const t of S.themes || []) {
+    const b = el('button' + '', t.id === S.config.Theme ? 'on' : '');
+    b.append(themePreview(t), el('b', null, t.name), el('span', null, t.description));
+    b.onclick = () => send('theme', { id: t.id });
+    box.append(b);
+  }
+}
+
+// monitores: desenhados na mesma posição em que estão no Windows
+function renderMonitors() {
+  const box = $('#monitors'); box.replaceChildren();
+  const ms = S.screens || [];
+  if (!ms.length) return;
+  const minX = Math.min(...ms.map(m => m.x)), minY = Math.min(...ms.map(m => m.y));
+  const maxX = Math.max(...ms.map(m => m.x + m.w)), maxY = Math.max(...ms.map(m => m.y + m.h));
+  const W = box.clientWidth || 360, H = 130, gap = 6;
+  const k = Math.min(W / (maxX - minX), H / (maxY - minY));
+  const offX = (W - (maxX - minX) * k) / 2;
+  for (const m of ms) {
+    const d = el('div', 'mon' + (m.on ? ' on' : ''));
+    d.style.left = (offX + (m.x - minX) * k + gap / 2) + 'px';
+    d.style.top = ((m.y - minY) * k + gap / 2) + 'px';
+    d.style.width = (m.w * k - gap) + 'px';
+    d.style.height = (m.h * k - gap) + 'px';
+    d.append(el('b', null, String(m.n)), el('small', null, `${m.w}×${m.h}${m.primary ? ' · principal' : ''}`), el('span', 'st', m.on ? 'Com mural' : 'Sem mural'));
+    d.title = m.on ? 'Clique para tirar o mural deste monitor' : 'Clique para pôr o mural neste monitor';
+    d.onclick = () => send('toggleMonitor', { id: m.id });
+    box.append(d);
+  }
+  $('#monHint').textContent = ms.some(m => m.on)
+    ? 'Clique num monitor para ligar ou desligar o mural nele. Sem mural, ele volta ao papel de parede que tinha antes.'
+    : 'Nenhum monitor com mural. Para abrir estas configurações, use o ícone de tijolos perto do relógio.';
+}
+window.addEventListener('resize', () => { if (S.screens) renderMonitors(); });
 
 // estilo do mural
 $$('#styles button').forEach(b => b.onclick = () => { set('Style', b.dataset.style); renderConfig(); });
@@ -719,7 +816,7 @@ chrome.webview.addEventListener('message', e => {
   const m = e.data;
   if (m.type === 'state') {
     S = m;
-    renderConfig(); renderLibs(); renderGames(); renderCollections();
+    renderConfig(); renderLibs(); renderGames(); renderCollections(); renderThemes(); renderMonitors();
   } else if (m.type === 'preview') {
     $('#preview').src = m.url;
     const info = $('#previewInfo');

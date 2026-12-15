@@ -139,6 +139,7 @@ sealed class WallWindow : Form
     List<byte[]> cardPngs = new();
     int version;
     int hovered = -1;
+    Theme theme;
 
     public WallWindow(Screen screen)
     {
@@ -237,12 +238,13 @@ sealed class WallWindow : Form
     }
 
     /// <summary>Troca o conteúdo (já desenhado e codificado em segundo plano).</summary>
-    public void SetContent(WallLayout newLayout, byte[] background, List<byte[]> cards)
+    public void SetContent(WallLayout newLayout, byte[] background, List<byte[]> cards, Theme newTheme)
     {
         var old = layout;
         layout = newLayout;
         bgPng = background;
         cardPngs = cards;
+        theme = newTheme;
         hovered = -1;
         version++;
         old?.Dispose();
@@ -252,13 +254,21 @@ sealed class WallWindow : Form
     void PostContent()
     {
         if (!pageReady || core == null || layout == null) return;
+        var spec = ThemeSpec.Of(theme);
+        float radius(int w) => Math.Max(1.5f, w * spec.Radius);
         var msg = new
         {
             type = "content",
             bg = $"{Host}fundo.png?v={version}",
             scale = layout.Scale,
             debug = Debug,
-            cards = layout.Cards.Select((c, i) => new { x = c.Bounds.X, y = c.Bounds.Y, w = c.Bounds.Width, h = c.Bounds.Height, src = $"{Host}capa/{i}?v={version}" }),
+            theme = theme.ToString(),
+            cards = layout.Cards.Select((c, i) => new
+            {
+                x = c.Bounds.X, y = c.Bounds.Y, w = c.Bounds.Width, h = c.Bounds.Height,
+                ch = Renderer.CoverHeight(c.Bounds.Width), rad = radius(c.Bounds.Width),
+                src = $"{Host}capa/{i}?v={version}",
+            }),
         };
         core.PostWebMessageAsJson(JsonSerializer.Serialize(msg));
         Log.Write($"Mural {Handle}: {layout.Cards.Count} capas enviadas");
@@ -312,11 +322,11 @@ sealed class LiveWall : IDisposable
     public bool Active => windows.Count > 0 && windows.All(w => w.Attached && !w.IsDisposed);
 
     static string CardKey(Game g, Size s, AppConfig cfg) =>
-        $"{g.Id}|{s.Width}x{s.Height}|{g.CoverPath}|{g.DisplayName}|{g.Installing}|{(g.Progress is { } p ? (int)(p * 100) : -1)}|{cfg.LabelColor}|{cfg.TextColor}|{cfg.ShowNames}";
+        $"{g.Id}|{s.Width}x{s.Height}|{g.CoverPath}|{g.DisplayName}|{g.Installing}|{(g.Progress is { } p ? (int)(p * 100) : -1)}|{cfg.LabelColor}|{cfg.TextColor}|{cfg.ShowNames}|{cfg.Theme}";
 
-    async Task EnsureWindowsAsync()
+    async Task EnsureWindowsAsync(AppConfig cfg)
     {
-        var screens = Screen.AllScreens;
+        var screens = Screen.AllScreens.Where(cfg.MonitorEnabled).ToArray();
         var bottom = DesktopHost.IconsHidden;
         var same = windows.Count == screens.Length && windows.All(w => !w.IsDisposed && w.Attached && w.BottomMode == bottom && screens.Any(s => s.Bounds == w.ScreenBounds && s.WorkingArea.Size == w.Work.Size));
         if (same || creating) return;
@@ -350,10 +360,12 @@ sealed class LiveWall : IDisposable
     /// <summary>Redesenha tudo. O trabalho pesado roda em segundo plano.</summary>
     public async Task UpdateAsync(AppConfig cfg, IReadOnlyList<Game> visible, CoverCache cache)
     {
-        await EnsureWindowsAsync();
+        await EnsureWindowsAsync(cfg);
         if (windows.Count == 0) return;
 
-        var jobs = windows.Select(w => (w, bounds: w.ScreenBounds, work: w.Work, primary: w.Primary)).ToList();
+        // A engrenagem vai no monitor principal; se ele estiver sem mural, no primeiro que tiver.
+        var gearWindow = windows.FirstOrDefault(w => w.Primary) ?? windows[0];
+        var jobs = windows.Select(w => (w, bounds: w.ScreenBounds, work: w.Work, primary: w == gearWindow)).ToList();
         var tab = cfg.ActiveTab;
         var results = await Task.Run(() =>
         {
@@ -384,7 +396,7 @@ sealed class LiveWall : IDisposable
         });
 
         foreach (var (w, layout, bg, cards) in results.list)
-            if (!w.IsDisposed) w.SetContent(layout, bg, cards); else layout.Dispose();
+            if (!w.IsDisposed) w.SetContent(layout, bg, cards, cfg.Theme); else layout.Dispose();
 
         lock (cardCache)
             foreach (var k in cardCache.Keys.Where(k => !results.used.Contains(k)).ToList())

@@ -161,9 +161,11 @@ public sealed class SettingsForm : Form
                 ["MarginLeft"] = Cfg.MarginLeft, ["MarginTop"] = Cfg.MarginTop, ["MarginRight"] = Cfg.MarginRight, ["MarginBottom"] = Cfg.MarginBottom,
                 ["Sort"] = Cfg.Sort.ToString(), ["Gear"] = Cfg.Gear.ToString(), ["DoubleClickToLaunch"] = Cfg.DoubleClickToLaunch,
                 ["Startup"] = IsStartupEnabled(),
-                ["Style"] = Cfg.Style.ToString(), ["ActiveTab"] = Cfg.ActiveTab,
+                ["Style"] = Cfg.Style.ToString(), ["ActiveTab"] = Cfg.ActiveTab, ["Theme"] = Cfg.Theme.ToString(),
             },
             collections = Cfg.Collections.Select(c => new { c.Name, Games = c.Games }),
+            themes = ThemeSpec.All.Select(t => new { id = t.Id.ToString(), t.Name, t.Description, t.Background, t.Label, t.Text, style = t.LabelStyle.ToString(), t.Radius, t.Gradient, t.Tint }),
+            screens = Screen.AllScreens.Select((s, i) => new { id = s.DeviceName, n = i + 1, x = s.Bounds.X, y = s.Bounds.Y, w = s.Bounds.Width, h = s.Bounds.Height, primary = s.Primary, on = Cfg.MonitorEnabled(s) }),
             folders = Cfg.GameFolders,
             singles = Cfg.SingleGames,
             games = app.Games.OrderBy(g => g.DisplayName, StringComparer.CurrentCultureIgnoreCase).Select(g => new
@@ -197,7 +199,7 @@ public sealed class SettingsForm : Form
             do
             {
                 previewAgain = false;
-                var screen = Screen.PrimaryScreen!;
+                var screen = Screen.PrimaryScreen is { } ps && Cfg.MonitorEnabled(ps) ? ps : Screen.AllScreens.FirstOrDefault(Cfg.MonitorEnabled) ?? Screen.PrimaryScreen!;
                 var b = screen.Bounds;
                 var work = new Rectangle(screen.WorkingArea.X - b.X, screen.WorkingArea.Y - b.Y, screen.WorkingArea.Width, screen.WorkingArea.Height);
                 var visible = Library.Visible(Cfg, app.Games);
@@ -312,6 +314,16 @@ public sealed class SettingsForm : Form
                 break;
             case "resetExe" when game != null: Cfg.CustomExes.Remove(game.Id); Cfg.Save(); SendState(); break;
             case "launch" when game != null: Launcher.Launch(game, Cfg); break;
+            case "theme":
+                if (Enum.TryParse<Theme>(Str("id"), out var th)) { Cfg.ApplyTheme(th); Changed(); SendState(); }
+                break;
+            case "toggleMonitor":
+            {
+                var id = Str("id");
+                if (!Cfg.DisabledMonitors.Remove(id)) Cfg.DisabledMonitors.Add(id);
+                Changed(); SendState();
+                break;
+            }
 
             // pastas criadas pelo usuário (abas do modo completo)
             case "newFolder":

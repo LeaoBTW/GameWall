@@ -54,6 +54,23 @@ public class AppConfig
     public int MarginBottom { get; set; } = 30;
     public SortMode Sort { get; set; } = SortMode.UltimoJogado;
     public WallStyle Style { get; set; } = WallStyle.Minimalista;
+    public Theme Theme { get; set; } = Theme.Padrao;
+    /// <summary>Monitores sem mural (nome do dispositivo, ex.: \\.\DISPLAY2).</summary>
+    public List<string> DisabledMonitors { get; set; } = new();
+    /// <summary>Papel de parede que cada monitor tinha antes do mural (para devolver quando ele é desligado).</summary>
+    public Dictionary<string, string> OriginalWallpapers { get; set; } = new();
+
+    public bool MonitorEnabled(Screen s) => !DisabledMonitors.Contains(s.DeviceName, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Aplica um tema pronto: estilo do cartão e as cores dele.</summary>
+    public void ApplyTheme(Theme t)
+    {
+        var s = ThemeSpec.Of(t);
+        Theme = t;
+        BackgroundColor = s.Background;
+        LabelColor = s.Label;
+        TextColor = s.Text;
+    }
     public List<GameCollection> Collections { get; set; } = new();
     /// <summary>Aba aberta no mural (nome da pasta; vazio = Todos).</summary>
     public string ActiveTab { get; set; } = "";
