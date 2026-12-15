@@ -22,7 +22,7 @@
   }
   /* contorno em volta só da capa (tema Xbox) */
   .c::after {
-    content: ''; position: absolute; left: -4px; top: -4px; right: -4px; height: calc(var(--ch) + 8px);
+    content: ''; position: absolute; left: -4px; top: -4px; right: -4px; height: calc(var(--ch) + 8px); box-sizing: border-box;
     border-radius: calc(var(--r) + 4px); border: 3px solid transparent; transition: border-color .15s; pointer-events: none;
   }
 
