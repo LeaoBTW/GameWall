@@ -1,6 +1,6 @@
 namespace GameWall;
 
-/// <summary>Registro simples em %LOCALAPPDATA%\MuralDeJogos\registro.txt (para diagnosticar problemas).</summary>
+/// <summary>Registro simples em %LOCALAPPDATA%\GameWall\registro.txt (para diagnosticar problemas).</summary>
 static class Log
 {
     static readonly object Gate = new();

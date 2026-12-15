@@ -7,9 +7,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-    <AssemblyName>MuralDeJogos</AssemblyName>
+    <AssemblyName>GameWall</AssemblyName>
     <RootNamespace>GameWall</RootNamespace>
-    <Product>Mural de Jogos</Product>
+    <Product>GameWall</Product>
     <ApplicationIcon>assets\muro.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>

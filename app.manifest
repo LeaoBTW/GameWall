@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
-  <assemblyIdentity version="1.0.0.0" name="MuralDeJogos.app"/>
+  <assemblyIdentity version="1.0.0.0" name="GameWall.app"/>
   <!-- Declara Windows 8 a 11: sem isso o Windows não desenha janelas "layered" filhas,
        que é como o mural fica atrás dos ícones no Windows 11 24H2 em diante. -->
   <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">

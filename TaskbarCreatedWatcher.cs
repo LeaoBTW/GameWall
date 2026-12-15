@@ -13,7 +13,7 @@ sealed class TaskbarCreatedWatcher : NativeWindow, IDisposable
     public TaskbarCreatedWatcher(Action onRestart)
     {
         this.onRestart = onRestart;
-        CreateHandle(new CreateParams { Caption = "MuralDeJogos.Explorer" }); // janela de topo invisível
+        CreateHandle(new CreateParams { Caption = "GameWall.Explorer" }); // janela de topo invisível
     }
 
     protected override void WndProc(ref Message m)

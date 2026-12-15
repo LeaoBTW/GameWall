@@ -19,8 +19,8 @@ public class GameCollection
 
 public static class AppPaths
 {
-    public static string ConfigDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MuralDeJogos");
-    public static string DataDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MuralDeJogos");
+    public static string ConfigDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GameWall");
+    public static string DataDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameWall");
     public static string ConfigFile => Path.Combine(ConfigDir, "config.json");
     public static string Covers => Path.Combine(DataDir, "capas");
     public static string Wallpapers => Path.Combine(DataDir, "papeis");

@@ -2,14 +2,14 @@
 
 <img src="docs/icone.png" width="72" alt="">
 
-# Mural de Jogos
+# GameWall
 
 **Seus jogos instalados como papel de parede do Windows.**
 Steam, Epic Games, Xbox e as suas pastas, numa grade de capas. Dois cliques numa capa e o jogo abre.
 
-[**Baixar**](https://github.com/LeaoBTW/mural-de-jogos/releases/latest) · [Como usar](#como-usar) · [Perguntas](#perguntas)
+[**Baixar**](https://github.com/LeaoBTW/GameWall/releases/latest) · [Como usar](#como-usar) · [Perguntas](#perguntas)
 
-<img src="docs/mural-steam.jpg" alt="Mural de Jogos com o tema Steam" width="900">
+<img src="docs/mural-steam.jpg" alt="GameWall com o tema Steam" width="900">
 
 </div>
 
@@ -36,7 +36,7 @@ O tema define as cores e o fundo. O **estilo do ícone** (Padrão, Steam, Epic o
 
 ## Como usar
 
-1. Baixe o `MuralDeJogos.exe` na [página de versões](https://github.com/LeaoBTW/mural-de-jogos/releases/latest).
+1. Baixe o `GameWall.exe` na [página de versões](https://github.com/LeaoBTW/GameWall/releases/latest).
 2. Abra. Na primeira vez aparecem as configurações; os jogos das lojas já entram sozinhos.
 3. Escolha o tema, adicione pastas de jogos se tiver e pronto. As mudanças entram no papel de parede na hora.
 
@@ -65,7 +65,7 @@ Quase nada: o mural só é redesenhado quando um jogo é instalado, removido ou 
 Em **Jogos**, abra o menu ⋯ do jogo: dá para escolher uma imagem, renomear, esconder ou escolher como ele abre.
 
 **Onde ficam as configurações?**
-Em `%APPDATA%\MuralDeJogos\config.json`. As capas baixadas ficam em `%LOCALAPPDATA%\MuralDeJogos`.
+Em `%APPDATA%\GameWall\config.json`. As capas baixadas ficam em `%LOCALAPPDATA%\GameWall`.
 
 **Com o Gerenciador de Tarefas aberto na frente, a animação para.**
 O Gerenciador roda como administrador, e o Windows não deixa programas comuns acompanharem o mouse sobre ele. Ao clicar em outra janela, volta ao normal.
@@ -77,8 +77,8 @@ Feito em C# (.NET 8, WinForms) com WebView2 para a interface e o mural.
 ```powershell
 dotnet build -c Release                  # compila
 .\tools\reiniciar.ps1                    # fecha, recompila e abre de novo
-.\tools\publicar.ps1                     # gera dist\MuralDeJogos.exe (um arquivo, sem precisar de .NET)
-.\bin\Release\net8.0-windows\MuralDeJogos.exe --preview mural.png --theme Steam --stores   # desenha o mural num arquivo
+.\tools\publicar.ps1                     # gera dist\GameWall.exe (um arquivo, sem precisar de .NET)
+.\bin\Release\net8.0-windows\GameWall.exe --preview mural.png --theme Steam --stores   # desenha o mural num arquivo
 ```
 
 | Parte | Arquivo |
@@ -96,4 +96,4 @@ O ícone é gerado por `tools/make-icon.ps1`.
 
 ---
 
-<sub>Capas e nomes de jogos pertencem aos seus donos. O Mural de Jogos não é ligado à Valve, Epic Games nem Microsoft.</sub>
+<sub>Capas e nomes de jogos pertencem aos seus donos. O GameWall não é ligado à Valve, Epic Games nem Microsoft.</sub>

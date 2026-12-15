@@ -1,4 +1,4 @@
-# Gera dist\MuralDeJogos.exe: um arquivo só, que roda sem instalar o .NET.
+# Gera dist\GameWall.exe: um arquivo só, que roda sem instalar o .NET.
 $root = Split-Path $PSScriptRoot -Parent
 $out = Join-Path $root "dist"
 Remove-Item $out -Recurse -Force -ErrorAction SilentlyContinue

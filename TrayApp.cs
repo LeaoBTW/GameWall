@@ -35,7 +35,7 @@ public sealed class TrayApp : ApplicationContext
         tray = new NotifyIcon
         {
             Icon = AppIcon.Small,
-            Text = "Mural de Jogos",
+            Text = "GameWall",
             ContextMenuStrip = menu,
             Visible = true,
         };

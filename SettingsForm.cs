@@ -11,7 +11,7 @@ public sealed class SettingsForm : Form
 {
     const string Host = "https://mural.app/";
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    const string RunName = "MuralDeJogos";
+    const string RunName = "GameWall";
 
     readonly TrayApp app;
     readonly WebView2 web = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(17, 19, 26) };
@@ -29,7 +29,7 @@ public sealed class SettingsForm : Form
     public SettingsForm(TrayApp app)
     {
         this.app = app;
-        Text = "Mural de Jogos";
+        Text = "GameWall";
         Icon = AppIcon.Large;
         BackColor = Color.FromArgb(17, 19, 26);
         Size = new Size(1360, 880);
@@ -60,7 +60,7 @@ public sealed class SettingsForm : Form
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, "Não consegui abrir a interface (WebView2).\n" + ex.Message, "Mural de Jogos", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(this, "Não consegui abrir a interface (WebView2).\n" + ex.Message, "GameWall", MessageBoxButtons.OK, MessageBoxIcon.Error);
             Close();
             return;
         }

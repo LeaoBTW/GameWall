@@ -7,15 +7,18 @@ static class Program
     {
         ApplicationConfiguration.Initialize();
 
+        var preview = args.Length >= 2 && args[0] == "--preview";
+        Migration.Run(touchStartup: !preview); // nome antigo "Mural de Jogos" → GameWall
+
         // Modo de teste: gera só a imagem do monitor principal, sem mexer no papel de parede.
-        if (args.Length >= 2 && args[0] == "--preview")
+        if (preview)
         {
             Preview(args[1], args.Skip(2).ToArray());
             return;
         }
 
-        using var mutex = new Mutex(true, "MuralDeJogos.Instancia", out var first);
-        using var openSignal = new EventWaitHandle(false, EventResetMode.AutoReset, "MuralDeJogos.AbrirConfig");
+        using var mutex = new Mutex(true, "GameWall.Instancia", out var first);
+        using var openSignal = new EventWaitHandle(false, EventResetMode.AutoReset, "GameWall.AbrirConfig");
         if (!first)
         {
             openSignal.Set(); // já está rodando: só abre as configurações dele

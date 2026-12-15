@@ -19,7 +19,7 @@ public static class CoverService
     static HttpClient CreateClient()
     {
         var c = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-        c.DefaultRequestHeaders.UserAgent.ParseAdd("MuralDeJogos/1.0");
+        c.DefaultRequestHeaders.UserAgent.ParseAdd("GameWall/1.0");
         return c;
     }
 

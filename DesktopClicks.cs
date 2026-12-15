@@ -204,14 +204,14 @@ public static class Launcher
             if (exe == null)
             {
                 MessageBox.Show($"Não achei o executável de \"{g.DisplayName}\".\nDefina qual é nas configurações (Definir executável).",
-                    "Mural de Jogos", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    "GameWall", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             Open(exe, Path.GetDirectoryName(exe));
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Não consegui abrir \"{g.DisplayName}\":\n{ex.Message}", "Mural de Jogos", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show($"Não consegui abrir \"{g.DisplayName}\":\n{ex.Message}", "GameWall", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 

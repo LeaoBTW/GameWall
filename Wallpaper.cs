@@ -56,7 +56,9 @@ public static class Wallpaper
 
                 string current = "";
                 try { current = dw.GetWallpaper(id) ?? ""; } catch { }
-                var ours = current.StartsWith(AppPaths.Wallpapers, StringComparison.OrdinalIgnoreCase);
+                // nosso: da pasta atual ou da antiga (de quando o programa se chamava Mural de Jogos)
+                var ours = current.StartsWith(AppPaths.Wallpapers, StringComparison.OrdinalIgnoreCase)
+                    || current.Contains(@"\" + Migration.OldName + @"\papeis\", StringComparison.OrdinalIgnoreCase);
                 var screen = Screen.AllScreens.FirstOrDefault(s => s.Bounds == bounds);
                 if (screen != null && !cfg.MonitorEnabled(screen))
                 {
