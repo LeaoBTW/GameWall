@@ -107,7 +107,7 @@ public static class Renderer
     public static List<(string key, string label)> TabOrder(AppConfig cfg)
     {
         var list = cfg.Collections.Select(c => (c.Name, c.Name)).ToList();
-        list.Insert(Math.Clamp(cfg.AllTabIndex, 0, list.Count), (AllTab, "Todos"));
+        list.Insert(Math.Clamp(cfg.AllTabIndex, 0, list.Count), (AllTab, L.T("Todos")));
         return list;
     }
 
@@ -258,7 +258,7 @@ public static class Renderer
         {
             using var f = new Font("Segoe UI", 15 * scale, FontStyle.Regular, GraphicsUnit.Pixel);
             using var b = new SolidBrush(Color.FromArgb(150, 255, 255, 255));
-            g.DrawString("Nenhum jogo nesta pasta.", f, b, area.Left, area.Top);
+            g.DrawString(L.T("Nenhum jogo nesta pasta."), f, b, area.Left, area.Top);
         }
 
         if (showTabs)
@@ -383,12 +383,12 @@ public static class Renderer
         return card;
     }
 
-    static string SourceLabel(Game g) => g.Installing ? "Baixando…" : g.Source switch
+    static string SourceLabel(Game g) => g.Installing ? L.T("Baixando…") : g.Source switch
     {
         "Steam" => "Steam",
         "Epic" => "Epic Games",
         "Xbox" => "Xbox",
-        _ => "No PC",
+        _ => L.T("No PC"),
     };
 
     /// <summary>Nome do jogo no cartão, do jeito do tema.</summary>
@@ -532,7 +532,7 @@ public static class Renderer
         var pad = r.Width * 0.08f;
         var barH = Math.Max(3f, r.Width * 0.035f);
         var barY = r.Bottom - pad - barH;
-        var text = game.Progress is { } p ? $"Baixando {p * 100:0}%" : "Baixando…";
+        var text = game.Progress is { } p ? L.Downloading(p) : L.T("Baixando…");
         using var font = new Font("Segoe UI", Math.Max(9f, r.Width * 0.085f), FontStyle.Bold, GraphicsUnit.Pixel);
         using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Far };
         g.DrawString(text, font, Brushes.White, new RectangleF(r.X, r.Y, r.Width, barY - barH), sf);

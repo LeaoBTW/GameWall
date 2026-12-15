@@ -13,7 +13,7 @@ public static class Library
 
     public static async Task<List<Game>> LoadAsync(AppConfig cfg, IProgress<string>? progress = null, bool retryMissing = false)
     {
-        progress?.Report("Lendo bibliotecas...");
+        progress?.Report(L.T("Lendo bibliotecas..."));
         var all = new List<Game>();
         if (cfg.UseSteam) all.AddRange(Safe(SteamScanner.Scan));
         if (cfg.UseEpic) all.AddRange(Safe(EpicScanner.Scan));
@@ -34,7 +34,7 @@ public static class Library
 
         ApplyNames(games, cfg);
         await CoverService.ResolveAllAsync(games, cfg, progress, retryMissing);
-        progress?.Report($"{games.Count} jogos encontrados.");
+        progress?.Report(L.GamesFound(games.Count));
         return games;
     }
 

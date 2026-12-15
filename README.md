@@ -22,6 +22,7 @@ Steam, Epic Games, Xbox e as suas pastas, numa grade de capas. Dois cliques numa
 - **Do seu jeito.** Temas prontos, estilo do ícone, cor e imagem de fundo, tamanho das capas, ordem (último jogado, A–Z, Z–A, instalação), jogos escondidos e nomes trocados.
 - **Pastas e abas.** No estilo Completo, crie pastas (Favoritos, Com amigos…) e elas viram abas no topo do mural, ao lado de "Todos".
 - **Vários monitores.** Escolha em quais monitores o mural aparece.
+- **Português e inglês.** Escolha o idioma em **Geral › Idioma** (de início, segue o idioma do Windows).
 - **Leve.** Fica perto do relógio e só redesenha quando algo muda.
 
 ## Temas

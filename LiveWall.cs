@@ -325,7 +325,7 @@ sealed class LiveWall : IDisposable
     public bool Active => windows.Count > 0 && windows.All(w => w.Attached && !w.IsDisposed);
 
     static string CardKey(Game g, Size s, AppConfig cfg) =>
-        $"{g.Id}|{s.Width}x{s.Height}|{g.CoverPath}|{g.DisplayName}|{g.Installing}|{(g.Progress is { } p ? (int)(p * 100) : -1)}|{cfg.LabelColor}|{cfg.TextColor}|{cfg.ShowNames}|{cfg.Theme}|{cfg.CardStyle}";
+        $"{g.Id}|{s.Width}x{s.Height}|{g.CoverPath}|{g.DisplayName}|{g.Installing}|{(g.Progress is { } p ? (int)(p * 100) : -1)}|{cfg.LabelColor}|{cfg.TextColor}|{cfg.ShowNames}|{cfg.Theme}|{cfg.CardStyle}|{L.Lang}";
 
     async Task EnsureWindowsAsync(AppConfig cfg)
     {

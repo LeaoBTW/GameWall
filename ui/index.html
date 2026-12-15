@@ -485,6 +485,8 @@
       </div>
       <div class="card">
         <h3>Sistema</h3>
+        <div class="row"><span class="lbl">Idioma</span>
+          <select data-key="Language" id="langSel"><option value="pt">Português</option><option value="en">English</option></select></div>
         <div class="row"><span class="lbl">Iniciar com o Windows</span><label class="switch"><input type="checkbox" data-key="Startup"><span></span></label></div>
         <div class="row"><span class="lbl">Baixar capas que faltam (loja da Steam)</span><label class="switch"><input type="checkbox" data-key="OnlineCovers"><span></span></label></div>
       </div>
@@ -504,6 +506,103 @@ const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAl
 const send = (type, o = {}) => chrome.webview.postMessage({ type, ...o });
 let S = { config: {}, games: [], folders: [], singles: [] };
 let filter = 'all';
+
+// ---------- idioma ----------
+// A página é escrita em português. Em inglês, cada texto que aparece na tela é trocado pelo do dicionário
+// (inclusive os que surgem depois, pelo MutationObserver). Trocar de idioma recarrega a página.
+let LANG = 'pt';
+const EN = {
+  'Pronto': 'Ready', 'Atualizar jogos': 'Refresh games', 'Mural': 'Wall', 'Jogos': 'Games', 'Pastas': 'Folders',
+  'Bibliotecas': 'Libraries', 'Geral': 'General', 'As mudanças entram no papel de parede sozinhas.': 'Changes go to the wallpaper automatically.',
+  'Aparência do mural': 'Wall appearance', 'Tema, monitores, cores e tamanho das capas. A prévia mostra o monitor principal.': 'Theme, monitors, colors and cover size. The preview shows the main monitor.',
+  'Tema': 'Theme', 'O tema troca as cores e o estilo do ícone; depois dá para mudar cada um.': 'A theme sets the colors and the icon style; you can change each one afterwards.',
+  'Estilo do ícone': 'Icon style', 'Onde fica o nome, o formato dos cantos e o efeito ao passar o mouse.': 'Where the name goes, the corner shape and the hover effect.',
+  'Monitores': 'Monitors', 'Clique num monitor para ligar ou desligar o mural nele.': 'Click a monitor to turn the wall on or off on it.',
+  'Clique num monitor para ligar ou desligar o mural nele. Sem mural, ele volta ao papel de parede que tinha antes.': 'Click a monitor to turn the wall on or off on it. Without the wall, it goes back to its previous wallpaper.',
+  'Nenhum monitor com mural. Para abrir estas configurações, use o ícone de tijolos perto do relógio.': 'No monitor has the wall. To open these settings, use the brick icon next to the clock.',
+  'Com mural': 'Wall on', 'Sem mural': 'Wall off', 'Clique para tirar o mural deste monitor': 'Click to remove the wall from this monitor', 'Clique para pôr o mural neste monitor': 'Click to put the wall on this monitor',
+  'Estilo': 'Layout', 'Minimalista': 'Minimal', 'Só as capas': 'Covers only', 'Completo': 'Full', 'Abas com "Todos" e as suas pastas': 'Tabs with "All" and your folders',
+  'Você ainda não criou pastas.': "You haven't created any folders yet.", 'Criar pastas': 'Create folders', '— sem pastas, o mural mostra só "Todos".': '— without folders, the wall only shows "All".',
+  'Clique numa aba no próprio papel de parede para trocar de pasta.': 'Click a tab on the wallpaper itself to switch folders.',
+  'Fundo': 'Background', 'Cor de fundo': 'Background color', 'Imagem de fundo': 'Background image', 'Escolher': 'Choose', 'Tirar': 'Remove', 'Tirar a imagem': 'Remove the image',
+  'nenhuma': 'none', 'Escurecer imagem': 'Darken image', 'Capas': 'Covers', 'Tamanho máximo': 'Maximum size', 'Tamanho mínimo': 'Minimum size', 'Espaçamento': 'Spacing',
+  'Mostrar o nome': 'Show the name', 'Faixa do nome': 'Name strip', 'Cor do texto': 'Text color', 'Ordem': 'Order', 'Organizar por': 'Sort by',
+  'Nome (A → Z)': 'Name (A → Z)', 'Nome (Z → A)': 'Name (Z → A)', 'Último jogado': 'Last played', 'Instalação (mais recentes)': 'Installed (newest)', 'Instalação (mais antigos)': 'Installed (oldest)',
+  'Margens': 'Margins', 'Aumente a da esquerda para as capas não ficarem atrás dos ícones.': 'Increase the left one so covers stay clear of the desktop icons.',
+  'Esquerda': 'Left', 'Direita': 'Right', 'Cima': 'Top', 'Baixo': 'Bottom',
+  'Nenhum jogo no mural.': 'No games on the wall.', 'Diminua o tamanho mínimo ou esconda alguns.': 'Lower the minimum size or hide some.',
+  'Clique numa capa para mostrar ou esconder do mural. Use': 'Click a cover to show or hide it on the wall. Use', 'para renomear, trocar a capa ou escolher como abrir.': 'to rename, change the cover or choose how to open it.',
+  'Procurar jogo': 'Search games', 'Todos': 'All', 'No mural': 'On the wall', 'Escondidos': 'Hidden', 'Mostrar todos': 'Show all', 'Esconder todos': 'Hide all',
+  'Avulsos': 'Single games', 'Pasta': 'Folder', 'Avulso': 'Single', 'Opções': 'Options', 'sem capa': 'no cover', 'Baixando…': 'Downloading…',
+  'Escondido — clique para mostrar no mural': 'Hidden — click to show on the wall', 'No mural — clique para esconder': 'On the wall — click to hide',
+  'Abrir jogo': 'Open game', 'Renomear…': 'Rename…', 'Trocar capa…': 'Change cover…', 'Voltar à capa original': 'Restore original cover',
+  'Escolher como abrir…': 'Choose how to open…', 'Voltar ao jeito padrão de abrir': 'Restore default way to open', 'não achei o .exe': '.exe not found', 'App Xbox': 'Xbox app',
+  'Agrupe jogos do seu jeito. No estilo': 'Group games your way. In the', ', cada pasta vira uma aba no topo do mural, ao lado de "Todos".': ' layout, each folder becomes a tab at the top of the wall, next to "All".',
+  'Suas pastas': 'Your folders', 'Nome da nova pasta': 'New folder name', 'Criar': 'Create', 'Nenhuma pasta ainda. Crie uma abaixo.': 'No folders yet. Create one below.',
+  'Arraste para mudar a ordem': 'Drag to reorder', 'abre primeiro': 'opens first', 'O mural mostra esta aba ao abrir': 'The wall shows this tab when it starts',
+  'Subir': 'Move up', 'Descer': 'Move down',
+  'Arraste ou use as setas. Essa é a ordem das abas no mural (estilo Completo), e a primeira é a que aparece ao abrir.': 'Drag or use the arrows. This is the order of the tabs on the wall (Full layout), and the first one shows when it starts.',
+  'Crie uma pasta para escolher os jogos dela.': 'Create a folder to pick its games.', 'Renomear': 'Rename', 'Apagar pasta': 'Delete folder',
+  'As lojas são lidas sozinhas, em todos os discos que elas usam. Pastas servem para jogos que não vieram de loja.': 'Stores are read automatically, on every drive they use. Folders are for games that did not come from a store.',
+  'Todas as bibliotecas configuradas na Steam.': 'All libraries set up in Steam.', 'Jogos instalados pelo launcher da Epic.': 'Games installed by the Epic launcher.', 'Jogos baixados pelo app Xbox / Game Pass.': 'Games installed by the Xbox app / Game Pass.',
+  'Pastas e jogos avulsos': 'Folders and single games', '+ Pasta com jogos': '+ Folder with games', '+ Jogo avulso (.exe)': '+ Single game (.exe)',
+  'A pasta pode ter subpastas de categorias: o programa desce até achar a pasta de cada jogo.': 'A folder may have category subfolders: the app looks inside until it finds each game.',
+  'Nenhuma pasta adicionada.': 'No folders added.', 'Jogo avulso': 'Single game', 'Remover': 'Remove', 'Nenhum jogo encontrado nesta pasta.': 'No games found in this folder.',
+  'Como o mural se comporta.': 'How the wall behaves.', 'Abrir jogos': 'Opening games', 'Abrir o jogo com': 'Open a game with', 'Duplo clique': 'Double click', 'Um clique': 'Single click',
+  'Botão de configurações na tela': 'Settings button on screen', 'Escolha em que canto da tela fica a engrenagem. Um clique nela abre esta janela.': 'Choose the screen corner for the gear. Clicking it opens this window.',
+  'Sem engrenagem': 'No gear', 'Sistema': 'System', 'Idioma': 'Language', 'Iniciar com o Windows': 'Start with Windows', 'Baixar capas que faltam (loja da Steam)': 'Download missing covers (Steam store)',
+  'Novo nome da pasta.': 'New folder name.', 'Cancelar': 'Cancel', 'Salvar': 'Save',
+  // temas e estilos (vêm do programa)
+  'Padrão': 'Default', 'Claro': 'Light', 'Azul-acinzentado com faixa no nome': 'Blue-gray with a name strip', 'Azul escuro em degradê': 'Dark blue gradient',
+  'Preto liso': 'Plain black', 'Preto com verde no alto': 'Black with green at the top', 'Fundo claro, cartões brancos': 'Light background, white cards',
+  'Nome numa faixa embaixo': 'Name on a strip below', 'Capa reta, nome embaixo, brilho azul': 'Square cover, name below, blue glow',
+  'Cantos redondos, nome e loja': 'Rounded corners, name and store', 'Nome sobre a capa, contorno verde': 'Name over the cover, green outline',
+  // mensagens do programa
+  'Lendo bibliotecas...': 'Reading libraries...', 'Papel de parede atualizado.': 'Wallpaper updated.',
+};
+const EN_RX = [
+  [/^(\d+) jogos$/, '$1 games'], [/^1 jogo$/, '1 game'], [/^(\d+) de (\d+) no mural$/, '$1 of $2 on the wall'],
+  [/^(\d+) de (\d+)$/, '$1 of $2'], [/^Cabem$/, 'Fits'], [/^jogos\. Diminua o tamanho mínimo ou esconda alguns\.$/, 'games. Lower the minimum size or hide some.'],
+  [/^· tela (.+)$/, '· screen $1'], [/^(\d+×\d+) · principal$/, '$1 · main'], [/^Baixando (\d+)%$/, 'Downloading $1%'],
+  [/^(\d+) jogos · clique nas capas para pôr ou tirar$/, '$1 games · click covers to add or remove'],
+  [/^Pasta com jogos · (\d+) jogos?$/, (m, n) => `Folder with games · ${n} ${n === '1' ? 'game' : 'games'}`],
+  [/^Abre com: (.*)$/, (m, w) => 'Opens with: ' + (EN[w] || w)], [/^Nome original: (.*)\. Deixe vazio para voltar ao original\.$/, 'Original name: $1. Leave empty to restore it.'],
+  [/^Apagar a pasta "(.*)"\? Os jogos continuam no mural\.$/, 'Delete the folder "$1"? The games stay on the wall.'],
+  [/^(\d+) jogos encontrados\.$/, '$1 games found.'], [/^Baixando capas\.\.\. (.*)$/, 'Downloading covers... $1'],
+];
+function tr(s) {
+  if (LANG !== 'en' || !s) return s;
+  const t = s.trim();
+  if (!t) return s;
+  if (EN[t] !== undefined) return s.replace(t, EN[t]);
+  for (const [rx, r] of EN_RX) if (rx.test(t)) return s.replace(t, t.replace(rx, r));
+  return s;
+}
+const SKIP = new Set(['SCRIPT', 'STYLE']);
+function translateNode(n) {
+  if (LANG !== 'en') return;
+  if (n.nodeType === 3) { const v = tr(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; return; }
+  if (n.nodeType !== 1 || SKIP.has(n.tagName)) return;
+  // nomes de jogos e de pastas do usuário não são traduzidos
+  if (n.classList && (n.classList.contains('nm') && n.closest('.col') == null || n.classList.contains('name'))) return;
+  for (const a of ['title', 'placeholder']) if (n.hasAttribute && n.hasAttribute(a)) { const v = tr(n.getAttribute(a)); if (v !== n.getAttribute(a)) n.setAttribute(a, v); }
+  for (const c of n.childNodes) translateNode(c);
+}
+new MutationObserver(list => {
+  if (LANG !== 'en') return;
+  for (const m of list) {
+    if (m.type === 'characterData') translateNode(m.target);
+    else if (m.type === 'attributes') translateNode(m.target);
+    else m.addedNodes.forEach(translateNode);
+  }
+}).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['title', 'placeholder'] });
+function setLang(l) {
+  if (l === LANG) return;
+  if (LANG === 'en' && l === 'pt') { location.reload(); return; } // o texto original está na página
+  LANG = l;
+  document.documentElement.lang = l === 'en' ? 'en' : 'pt-BR';
+  translateNode(document.body);
+}
 
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function icon(id) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); const u = document.createElementNS('http://www.w3.org/2000/svg', 'use'); u.setAttribute('href', '#' + id); s.append(u); return s; }
@@ -686,7 +785,7 @@ function renderCollections() {
   head.append(el('h3', null, c.name));
   const hint = el('span', 'count', `${c.games.filter(id => S.games.some(g => g.id === id)).length} jogos · clique nas capas para pôr ou tirar`);
   const ren = el('button', 'btn small', 'Renomear'); ren.onclick = () => openRename({ kind: 'folder', name: c.name });
-  const del = el('button', 'btn small ghost', 'Apagar pasta'); del.onclick = () => { if (confirm(`Apagar a pasta "${c.name}"? Os jogos continuam no mural.`)) send('deleteFolder', { name: c.name }); };
+  const del = el('button', 'btn small ghost', 'Apagar pasta'); del.onclick = () => { if (confirm(tr(`Apagar a pasta "${c.name}"? Os jogos continuam no mural.`))) send('deleteFolder', { name: c.name }); };
   head.append(hint, ren, del);
 
   // jogos da pasta primeiro, depois os outros
@@ -874,6 +973,7 @@ chrome.webview.addEventListener('message', e => {
   const m = e.data;
   if (m.type === 'state') {
     S = m;
+    setLang(m.config.Language || 'pt');
     renderConfig(); renderLibs(); renderGames(); renderCollections(); renderThemes(); renderCardStyles(); renderMonitors();
   } else if (m.type === 'preview') {
     $('#preview').src = m.url;

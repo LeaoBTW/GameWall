@@ -203,7 +203,7 @@ public static class Launcher
             var exe = g.ExePath != null && File.Exists(g.ExePath) ? g.ExePath : FindExe(g.InstallDir);
             if (exe == null)
             {
-                MessageBox.Show($"Não achei o executável de \"{g.DisplayName}\".\nDefina qual é nas configurações (Definir executável).",
+                MessageBox.Show(L.ExeNotFound(g.DisplayName),
                     "GameWall", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
@@ -211,7 +211,7 @@ public static class Launcher
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Não consegui abrir \"{g.DisplayName}\":\n{ex.Message}", "GameWall", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(L.CouldNotOpen(g.DisplayName, ex.Message), "GameWall", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 

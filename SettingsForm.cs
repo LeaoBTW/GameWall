@@ -60,7 +60,7 @@ public sealed class SettingsForm : Form
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, "Não consegui abrir a interface (WebView2).\n" + ex.Message, "GameWall", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(this, L.T("Não consegui abrir a interface (WebView2).\n") + ex.Message, "GameWall", MessageBoxButtons.OK, MessageBoxIcon.Error);
             Close();
             return;
         }
@@ -161,7 +161,7 @@ public sealed class SettingsForm : Form
                 ["MarginLeft"] = Cfg.MarginLeft, ["MarginTop"] = Cfg.MarginTop, ["MarginRight"] = Cfg.MarginRight, ["MarginBottom"] = Cfg.MarginBottom,
                 ["Sort"] = Cfg.Sort.ToString(), ["Gear"] = Cfg.Gear.ToString(), ["DoubleClickToLaunch"] = Cfg.DoubleClickToLaunch,
                 ["Startup"] = IsStartupEnabled(),
-                ["Style"] = Cfg.Style.ToString(), ["ActiveTab"] = Cfg.ActiveTab, ["Theme"] = Cfg.Theme.ToString(), ["CardStyle"] = Cfg.CardStyle.ToString(), ["AllTabIndex"] = Cfg.AllTabIndex,
+                ["Style"] = Cfg.Style.ToString(), ["ActiveTab"] = Cfg.ActiveTab, ["Theme"] = Cfg.Theme.ToString(), ["CardStyle"] = Cfg.CardStyle.ToString(), ["AllTabIndex"] = Cfg.AllTabIndex, ["Language"] = L.Lang,
             },
             collections = Cfg.Collections.Select(c => new { c.Name, Games = c.Games }),
             themes = ThemeSpec.All.Select(t => new { id = t.Id.ToString(), t.Name, t.Description, t.Background, t.Label, t.Text, style = CardSpec.Of(t.Card).LabelStyle.ToString(), CardSpec.Of(t.Card).Radius, t.Gradient, t.Tint }),
@@ -255,12 +255,12 @@ public sealed class SettingsForm : Form
             case "apply": applyTimer.Stop(); app.ApplyWallpaper(); break;
 
             case "addFolder":
-                using (var d = new FolderBrowserDialog { Description = "Pasta com jogos (pode ter subpastas de categorias)", UseDescriptionForTitle = true })
+                using (var d = new FolderBrowserDialog { Description = L.T("Pasta com jogos (pode ter subpastas de categorias)"), UseDescriptionForTitle = true })
                     if (d.ShowDialog(this) == DialogResult.OK && !Cfg.GameFolders.Contains(d.SelectedPath, StringComparer.OrdinalIgnoreCase))
                     { Cfg.GameFolders.Add(d.SelectedPath); Cfg.Save(); await app.RefreshAsync(false); }
                 break;
             case "addExe":
-                using (var d = new OpenFileDialog { Title = "Executável do jogo", Filter = "Programas (*.exe)|*.exe" })
+                using (var d = new OpenFileDialog { Title = L.T("Executável do jogo"), Filter = L.T("Programas (*.exe)|*.exe") })
                     if (d.ShowDialog(this) == DialogResult.OK && !Cfg.SingleGames.Contains(d.FileName, StringComparer.OrdinalIgnoreCase))
                     { Cfg.SingleGames.Add(d.FileName); Cfg.Save(); await app.RefreshAsync(false); }
                 break;
@@ -273,7 +273,7 @@ public sealed class SettingsForm : Form
                 break;
 
             case "pickBg":
-                using (var d = new OpenFileDialog { Title = "Imagem de fundo", Filter = "Imagens|*.jpg;*.jpeg;*.png;*.bmp" })
+                using (var d = new OpenFileDialog { Title = L.T("Imagem de fundo"), Filter = L.T("Imagens|*.jpg;*.jpeg;*.png;*.bmp") })
                     if (d.ShowDialog(this) == DialogResult.OK)
                     { app.Cache.Forget(d.FileName); Cfg.BackgroundImage = d.FileName; Changed(); SendState(); }
                 break;
@@ -292,7 +292,7 @@ public sealed class SettingsForm : Form
                 Changed(); SendState();
                 break;
             case "cover" when game != null:
-                using (var d = new OpenFileDialog { Title = $"Capa para {game.DisplayName} (em pé, 2:3)", Filter = "Imagens|*.jpg;*.jpeg;*.png;*.bmp" })
+                using (var d = new OpenFileDialog { Title = L.CoverFor(game.DisplayName), Filter = L.T("Imagens|*.jpg;*.jpeg;*.png;*.bmp") })
                     if (d.ShowDialog(this) == DialogResult.OK)
                     {
                         app.Cache.Forget(d.FileName); thumbs.Remove(d.FileName);
@@ -307,7 +307,7 @@ public sealed class SettingsForm : Form
                 Changed(); SendState();
                 break;
             case "exe" when game != null:
-                using (var d = new OpenFileDialog { Title = $"Como abrir {game.DisplayName}", Filter = "Programas e atalhos|*.exe;*.lnk;*.url;*.bat|Todos|*.*" })
+                using (var d = new OpenFileDialog { Title = L.HowToOpen(game.DisplayName), Filter = L.T("Programas e atalhos|*.exe;*.lnk;*.url;*.bat|Todos|*.*") })
                 {
                     if (game.InstallDir != null && Directory.Exists(game.InstallDir)) d.InitialDirectory = game.InstallDir;
                     if (d.ShowDialog(this) == DialogResult.OK) { Cfg.CustomExes[game.Id] = d.FileName; Cfg.Save(); SendState(); }
@@ -418,6 +418,7 @@ public sealed class SettingsForm : Form
             case "Sort": if (Enum.TryParse<SortMode>(S(), out var so)) Cfg.Sort = so; break;
             case "Gear": if (Enum.TryParse<GearCorner>(S(), out var gc)) Cfg.Gear = gc; break;
             case "Style": if (Enum.TryParse<WallStyle>(S(), out var st)) { Cfg.Style = st; Cfg.ActiveTab = Renderer.DefaultTab(Cfg); } break;
+            case "Language": Cfg.Language = S() is "pt" or "en" ? S() : ""; Cfg.Save(); app.LanguageChanged(); SendState(); return;
             case "CardStyle": if (Enum.TryParse<CardStyle>(S(), out var cs)) Cfg.CardStyle = cs; SendState(); break;
             case "ActiveTab": Cfg.ActiveTab = S(); break;
             case "DoubleClickToLaunch": Cfg.DoubleClickToLaunch = B(); break;

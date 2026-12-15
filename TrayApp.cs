@@ -26,17 +26,12 @@ public sealed class TrayApp : ApplicationContext
     {
         _ = ui.Handle; // cria a janela invisível usada para voltar à thread da interface
 
-        var menu = new ContextMenuStrip();
-        menu.Items.Add("Configurações", null, (_, _) => OpenSettings());
-        menu.Items.Add("Atualizar jogos", null, async (_, _) => await RefreshAsync(true));
-        menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Sair", null, (_, _) => ExitThread());
-
+        L.Set(Config.Language);
         tray = new NotifyIcon
         {
             Icon = AppIcon.Small,
             Text = "GameWall",
-            ContextMenuStrip = menu,
+            ContextMenuStrip = BuildMenu(),
             Visible = true,
         };
         tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) OpenSettings(); };
@@ -69,6 +64,26 @@ public sealed class TrayApp : ApplicationContext
 
         if (openSettings) OpenSettings();
         _ = RefreshAsync(false);
+    }
+
+    ContextMenuStrip BuildMenu()
+    {
+        var menu = new ContextMenuStrip();
+        menu.Items.Add(L.T("Configurações"), null, (_, _) => OpenSettings());
+        menu.Items.Add(L.T("Atualizar jogos"), null, async (_, _) => await RefreshAsync(true));
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(L.T("Sair"), null, (_, _) => ExitThread());
+        return menu;
+    }
+
+    /// <summary>Idioma trocado nas configurações: refaz o menu da bandeja e o mural (abas e textos desenhados).</summary>
+    public void LanguageChanged()
+    {
+        L.Set(Config.Language);
+        var old = tray.ContextMenuStrip;
+        tray.ContextMenuStrip = BuildMenu();
+        old?.Dispose();
+        ApplyWallpaper();
     }
 
     readonly System.Windows.Forms.Timer progressTimer = new() { Interval = 10000 };
@@ -128,7 +143,7 @@ public sealed class TrayApp : ApplicationContext
                     GamesChanged?.Invoke();
                     ApplyWallpaper();
                 }
-                else Status?.Invoke($"{games.Count} jogos encontrados.");
+                else Status?.Invoke(L.GamesFound(games.Count));
                 userAsked = false;
             } while (refreshAgain);
         }
@@ -158,9 +173,9 @@ public sealed class TrayApp : ApplicationContext
                 staticGears = gears;
                 Config.Save(); // pode ter guardado o papel de parede original de algum monitor
             } while (applyAgain);
-            Status?.Invoke("Papel de parede atualizado.");
+            Status?.Invoke(L.T("Papel de parede atualizado."));
         }
-        catch (Exception ex) { Status?.Invoke("Erro ao aplicar: " + ex.Message); }
+        catch (Exception ex) { Status?.Invoke(L.T("Erro ao aplicar: ") + ex.Message); }
         finally { applying = false; }
     }
 

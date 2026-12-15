@@ -70,7 +70,7 @@ public static class CoverService
                 }
             }
             catch { /* sem rede: tenta de novo na próxima */ }
-            progress?.Report($"Baixando capas... {Interlocked.Increment(ref done)}/{need.Count}");
+            progress?.Report(L.DownloadingCovers(Interlocked.Increment(ref done), need.Count));
         });
 
         // Quem ficou sem nada ganha uma capa feita com o ícone do executável.

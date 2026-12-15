@@ -54,6 +54,8 @@ public class AppConfig
     public int MarginBottom { get; set; } = 30;
     public SortMode Sort { get; set; } = SortMode.UltimoJogado;
     public WallStyle Style { get; set; } = WallStyle.Minimalista;
+    /// <summary>Idioma: "pt", "en" ou vazio (segue o Windows).</summary>
+    public string Language { get; set; } = "";
     public Theme Theme { get; set; } = Theme.Padrao;
     public CardStyle CardStyle { get; set; } = CardStyle.Padrao;
     /// <summary>Posição da aba "Todos" entre as pastas (0 = primeira). A primeira aba é a que o mural mostra ao abrir.</summary>
