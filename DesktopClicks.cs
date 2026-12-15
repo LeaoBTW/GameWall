@@ -38,27 +38,32 @@ public sealed class DesktopClicks : IDisposable
     [DllImport("kernel32.dll")] static extern bool ReadProcessMemory(IntPtr proc, IntPtr addr, out LVHITTESTINFO buf, UIntPtr size, out UIntPtr read);
 
     readonly Control ui;
-    readonly Action<Game> launch;
     readonly HookProc proc;
     IntPtr hook;
 
-    volatile List<CardHit> cards = new();
-    volatile List<Rectangle> gears = new();
+    /// <summary>O que está no ponto da tela: CardHit, TabHit, "gear" ou null. Roda na thread da interface.</summary>
+    public Func<Point, object?>? HitTest { get; set; }
+    /// <summary>Clique válido (já conferido que foi na área de trabalho vazia).</summary>
+    public Action<object>? Activate { get; set; }
+    /// <summary>Mouse se movendo sobre a área de trabalho (null quando sai dela).</summary>
+    public Action<Point?>? Hover { get; set; }
+    /// <summary>Janelas do próprio mural (contam como área de trabalho).</summary>
+    public Func<IntPtr, bool>? IsOwnWindow { get; set; }
     public bool DoubleClick { get; set; } = true;
-    public Action? OpenSettings { get; set; }
 
-    Game? lastGame;
+    object? lastTarget;
     uint lastTime;
     POINT lastPt;
+    long lastMove;
+    bool hoverOut = true;
 
-    public DesktopClicks(Control ui, Action<Game> launch)
+    const int WM_MOUSEMOVE = 0x0200;
+
+    public DesktopClicks(Control ui)
     {
         this.ui = ui;
-        this.launch = launch;
         proc = Hook; // mantém referência viva para o coletor de lixo não apagar o callback
     }
-
-    public void SetTargets(List<CardHit> c, List<Rectangle> g) { cards = c; gears = g; }
 
     public void Start()
     {
@@ -68,33 +73,47 @@ public sealed class DesktopClicks : IDisposable
 
     IntPtr Hook(int code, IntPtr wParam, IntPtr lParam)
     {
-        if (code >= 0 && wParam == WM_LBUTTONDOWN)
+        if (code >= 0 && (wParam == WM_LBUTTONDOWN || wParam == WM_MOUSEMOVE))
         {
             var info = Marshal.PtrToStructure<MSLLHOOKSTRUCT>(lParam);
-            if (OpenSettings != null && gears.Any(r => r.Contains(info.pt.X, info.pt.Y)))
+            var pt = info.pt;
+            if (wParam == WM_MOUSEMOVE)
             {
-                var pt = info.pt;
-                ui.BeginInvoke(() => { if (IsEmptyDesktopAt(pt)) OpenSettings(); });
-                return CallNextHookEx(hook, code, wParam, lParam);
+                // até ~60 vezes por segundo; o resto do trabalho fica para depois
+                var now = Environment.TickCount64;
+                if (now - lastMove >= 15)
+                {
+                    lastMove = now;
+                    ui.BeginInvoke(() =>
+                    {
+                        var onDesktop = IsDesktopAt(pt);
+                        if (!onDesktop && hoverOut) return;
+                        hoverOut = !onDesktop;
+                        Hover?.Invoke(onDesktop ? new Point(pt.X, pt.Y) : null);
+                    });
+                }
             }
-            var game = cards.FirstOrDefault(c => c.Bounds.Contains(info.pt.X, info.pt.Y))?.Game;
-            if (game == null) lastGame = null;
-            else if (!DoubleClick) Fire(game, info.pt);
-            else if (game == lastGame && info.time - lastTime <= GetDoubleClickTime()
-                     && Math.Abs(info.pt.X - lastPt.X) <= GetSystemMetrics(36) && Math.Abs(info.pt.Y - lastPt.Y) <= GetSystemMetrics(37))
+            else
             {
-                lastGame = null;
-                Fire(game, info.pt);
+                var target = HitTest?.Invoke(new Point(pt.X, pt.Y));
+                if (target == null) lastTarget = null;
+                else if (target is not CardHit || !DoubleClick) Fire(target, pt);   // abas e engrenagem: um clique
+                else if (target is CardHit c && lastTarget is CardHit lc && lc.Game == c.Game && info.time - lastTime <= GetDoubleClickTime()
+                         && Math.Abs(pt.X - lastPt.X) <= GetSystemMetrics(36) && Math.Abs(pt.Y - lastPt.Y) <= GetSystemMetrics(37))
+                {
+                    lastTarget = null;
+                    Fire(target, pt);
+                }
+                else { lastTarget = target; lastTime = info.time; lastPt = pt; }
             }
-            else { lastGame = game; lastTime = info.time; lastPt = info.pt; }
         }
         return CallNextHookEx(hook, code, wParam, lParam);
     }
 
-    // O callback do mouse precisa ser rápido; a checagem e a abertura rodam depois.
-    void Fire(Game game, POINT pt) => ui.BeginInvoke(() =>
+    // O callback do mouse precisa ser rápido; a checagem e a ação rodam depois.
+    void Fire(object target, POINT pt) => ui.BeginInvoke(() =>
     {
-        if (IsEmptyDesktopAt(pt)) launch(game);
+        if (IsEmptyDesktopAt(pt)) Activate?.Invoke(target);
     });
 
     static string ClassOf(IntPtr h)
@@ -104,14 +123,22 @@ public sealed class DesktopClicks : IDisposable
         return sb.ToString();
     }
 
-    /// <summary>Verdadeiro se o ponto mostra a área de trabalho e não há ícone ali.</summary>
-    static bool IsEmptyDesktopAt(POINT pt)
+    /// <summary>O ponto mostra a área de trabalho (sem janela de programa por cima)?</summary>
+    bool IsDesktopAt(POINT pt)
     {
         var h = WindowFromPoint(pt);
+        if (IsOwnWindow?.Invoke(h) == true) return true;
         var cls = ClassOf(h);
         if (cls is "SHELLDLL_DefView" or "WorkerW" or "Progman") return true;
-        if (cls != "SysListView32" || ClassOf(GetParent(h)) != "SHELLDLL_DefView") return false;
-        return !IconAt(h, pt);
+        return cls == "SysListView32" && ClassOf(GetParent(h)) == "SHELLDLL_DefView";
+    }
+
+    /// <summary>Verdadeiro se o ponto mostra a área de trabalho e não há ícone ali.</summary>
+    bool IsEmptyDesktopAt(POINT pt)
+    {
+        if (!IsDesktopAt(pt)) return false;
+        var h = WindowFromPoint(pt);
+        return ClassOf(h) != "SysListView32" || !IconAt(h, pt);
     }
 
     /// <summary>Pergunta à lista de ícones da área de trabalho (no Explorer) se há um ícone no ponto.</summary>

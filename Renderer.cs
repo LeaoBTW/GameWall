@@ -62,12 +62,29 @@ public sealed class CoverCache : IDisposable
     }
 }
 
+
 public record CardHit(Rectangle Bounds, Game Game);
+
+/// <summary>Aba do modo completo ("Todos" ou uma pasta), desenhada no topo do mural.</summary>
+public record TabHit(Rectangle Bounds, string Key, string Label, bool Active);
+
+/// <summary>Mural montado: o fundo (com abas e engrenagem) e onde cada capa vai.</summary>
+public sealed class WallLayout : IDisposable
+{
+    public required Bitmap Background { get; init; }
+    public required List<CardHit> Cards { get; init; }
+    public List<TabHit> Tabs { get; init; } = new();
+    public Rectangle? Gear { get; init; }
+    public int Total { get; init; }
+    public float Scale { get; init; } = 1;
+    public void Dispose() => Background.Dispose();
+}
 
 public sealed class RenderResult
 {
     public required Bitmap Image { get; init; }
     public required List<CardHit> Cards { get; init; }
+    public List<TabHit> Tabs { get; init; } = new();
     public int Total { get; init; }
     public Rectangle? Gear { get; set; }
 }
@@ -76,6 +93,7 @@ public static class Renderer
 {
     const float CoverRatio = 1.5f;      // capas da Steam: 600x900
     const float LabelRatio = 0.30f;     // altura da faixa do nome em relação à largura
+    public const string AllTab = "";    // aba "Todos"
 
     static Color ParseColor(string? hex, Color fallback)
     {
@@ -83,25 +101,65 @@ public static class Renderer
         catch { return fallback; }
     }
 
-    /// <param name="size">Tamanho do monitor em pixels.</param>
-    /// <param name="work">Área útil (sem a barra de tarefas), relativa ao monitor.</param>
     // Imagens do GDI+ não podem ser desenhadas por duas threads ao mesmo tempo: um desenho por vez.
-    static readonly object RenderLock = new();
+    public static readonly object RenderLock = new();
 
-    public static RenderResult Render(IReadOnlyList<Game> games, AppConfig cfg, Size size, Rectangle work, CoverCache cache, bool drawGear = true)
+    /// <summary>Jogos da aba escolhida (no modo completo); a ordem segue a lista recebida.</summary>
+    public static List<Game> GamesForTab(IReadOnlyList<Game> visible, AppConfig cfg, string? tab)
     {
-        lock (RenderLock)
-            return RenderCore(games, cfg, size, work, cache, drawGear ? cfg.Gear : GearCorner.Nenhum);
+        if (cfg.Style != WallStyle.Completo || string.IsNullOrEmpty(tab)) return visible.ToList();
+        var folder = cfg.Collections.FirstOrDefault(c => c.Name == tab);
+        if (folder == null) return visible.ToList();
+        var ids = folder.Games.ToHashSet();
+        return visible.Where(g => ids.Contains(g.Id)).ToList();
     }
 
-    static RenderResult RenderCore(IReadOnlyList<Game> games, AppConfig cfg, Size size, Rectangle work, CoverCache cache, GearCorner gearCorner)
+    /// <summary>Imagem pronta do mural (prévia e papel de parede de reserva).</summary>
+    public static RenderResult Render(IReadOnlyList<Game> visible, AppConfig cfg, Size size, Rectangle work, CoverCache cache, bool drawGear = true, string? tab = null)
     {
-        var bmp = new Bitmap(size.Width, size.Height, PixelFormat.Format24bppRgb);
-        using var g = Graphics.FromImage(bmp);
+        lock (RenderLock)
+        {
+            var layout = BuildLayoutCore(visible, cfg, size, work, cache, drawGear, tab ?? cfg.ActiveTab);
+            var bmp = layout.Background;
+            using (var g = Graphics.FromImage(bmp))
+            {
+                Quality(g);
+                foreach (var c in layout.Cards)
+                {
+                    using var card = CardBitmapCore(c.Game, c.Bounds.Size, cfg, cache);
+                    DrawCard(g, card, c.Bounds, 0, layout.Scale);
+                }
+            }
+            return new RenderResult { Image = bmp, Cards = layout.Cards, Tabs = layout.Tabs, Total = layout.Total, Gear = layout.Gear };
+        }
+    }
+
+    public static WallLayout BuildLayout(IReadOnlyList<Game> visible, AppConfig cfg, Size size, Rectangle work, CoverCache cache, bool drawGear, string? tab)
+    {
+        lock (RenderLock) return BuildLayoutCore(visible, cfg, size, work, cache, drawGear, tab);
+    }
+
+    public static Bitmap CardBitmap(Game game, Size size, AppConfig cfg, CoverCache cache)
+    {
+        lock (RenderLock) return CardBitmapCore(game, size, cfg, cache);
+    }
+
+    static void Quality(Graphics g)
+    {
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
         g.CompositingQuality = CompositingQuality.HighQuality;
+        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+    }
+
+    /// <param name="size">Tamanho do monitor em pixels.</param>
+    /// <param name="work">Área útil (sem a barra de tarefas), relativa ao monitor.</param>
+    static WallLayout BuildLayoutCore(IReadOnlyList<Game> visible, AppConfig cfg, Size size, Rectangle work, CoverCache cache, bool drawGear, string? tab)
+    {
+        var bmp = new Bitmap(size.Width, size.Height, PixelFormat.Format32bppPArgb);
+        using var g = Graphics.FromImage(bmp);
+        Quality(g);
 
         var bg = ParseColor(cfg.BackgroundColor, Color.FromArgb(27, 33, 48));
         g.Clear(bg);
@@ -122,8 +180,10 @@ public static class Renderer
         var area = Rectangle.FromLTRB(
             work.Left + (int)(cfg.MarginLeft * scale), work.Top + (int)(cfg.MarginTop * scale),
             work.Right - (int)(cfg.MarginRight * scale), work.Bottom - (int)(cfg.MarginBottom * scale));
+
         // Engrenagem: fica no canto da área útil e reserva uma faixa para não cobrir capas.
         Rectangle? gearRect = null;
+        var gearCorner = drawGear ? cfg.Gear : GearCorner.Nenhum;
         if (gearCorner != GearCorner.Nenhum)
         {
             var gs = (int)(34 * scale);
@@ -139,40 +199,79 @@ public static class Renderer
             DrawGear(g, gearRect.Value);
         }
 
+        // Modo completo: faixa de abas no topo ("Todos" + pastas criadas).
+        var showTabs = cfg.Style == WallStyle.Completo && cfg.Collections.Count > 0;
+        var activeTab = showTabs && cfg.Collections.Any(c => c.Name == tab) ? tab! : AllTab;
+        var tabH = (int)(36 * scale);
+        if (showTabs) area = Rectangle.FromLTRB(area.Left, area.Top + tabH + (int)(22 * scale), area.Right, area.Bottom);
+
+        var games = GamesForTab(visible, cfg, activeTab);
         var cards = new List<CardHit>();
-        if (games.Count == 0 || area.Width < 50 || area.Height < 50)
-            return new RenderResult { Image = bmp, Cards = cards, Total = games.Count, Gear = gearRect };
+        var tabs = new List<TabHit>();
+        var x0 = area.Left;
 
-        var gap = Math.Max(0, (int)(cfg.Spacing * scale));
-        var maxW = Math.Max(20, (int)(cfg.MaxCoverWidth * scale));
-        var minW = Math.Clamp((int)(cfg.MinCoverWidth * scale), 20, maxW);
-
-        // Maior capa em que todos os jogos cabem; se nem na mínima couber, mostra os primeiros.
-        int w = minW, cols = 1, rows = 1;
-        for (var cw = maxW; cw >= minW; cw--)
+        if (games.Count > 0 && area.Width >= 50 && area.Height >= 50)
         {
-            var ch = CardHeight(cw, cfg.ShowNames);
-            var c = Math.Max(1, (area.Width + gap) / (cw + gap));
-            var r = Math.Max(1, (area.Height + gap) / (ch + gap));
-            w = cw; cols = c; rows = r;
-            if (c * r >= games.Count) break;
+            var gap = Math.Max(0, (int)(cfg.Spacing * scale));
+            var maxW = Math.Max(20, (int)(cfg.MaxCoverWidth * scale));
+            var minW = Math.Clamp((int)(cfg.MinCoverWidth * scale), 20, maxW);
+
+            // Maior capa em que todos os jogos cabem; se nem na mínima couber, mostra os primeiros.
+            int w = minW, cols = 1, rows = 1;
+            for (var cw = maxW; cw >= minW; cw--)
+            {
+                var ch = CardHeight(cw, cfg.ShowNames);
+                var c = Math.Max(1, (area.Width + gap) / (cw + gap));
+                var r = Math.Max(1, (area.Height + gap) / (ch + gap));
+                w = cw; cols = c; rows = r;
+                if (c * r >= games.Count) break;
+            }
+            var cardH = CardHeight(w, cfg.ShowNames);
+            var shown = Math.Min(games.Count, cols * rows);
+            // No modo completo a grade não muda de lugar ao trocar de aba: usa a largura total.
+            var usedCols = showTabs ? cols : Math.Min(cols, shown);
+            var gridW = usedCols * w + (usedCols - 1) * gap;
+            x0 = area.Left + (area.Width - gridW) / 2;
+            for (var i = 0; i < shown; i++)
+                cards.Add(new CardHit(new Rectangle(x0 + (i % cols) * (w + gap), area.Top + (i / cols) * (cardH + gap), w, cardH), games[i]));
         }
-        var cardH = CardHeight(w, cfg.ShowNames);
-        var shown = Math.Min(games.Count, cols * rows);
-        var usedCols = Math.Min(cols, shown);
-        var gridW = usedCols * w + (usedCols - 1) * gap;
-        var x0 = area.Left + (area.Width - gridW) / 2;
-
-        var labelColor = ParseColor(cfg.LabelColor, Color.FromArgb(58, 64, 76));
-        var textColor = ParseColor(cfg.TextColor, Color.White);
-
-        for (var i = 0; i < shown; i++)
+        else if (games.Count == 0 && showTabs)
         {
-            var rect = new Rectangle(x0 + (i % cols) * (w + gap), area.Top + (i / cols) * (cardH + gap), w, cardH);
-            DrawCard(g, games[i], rect, cfg.ShowNames, labelColor, textColor, cache);
-            cards.Add(new CardHit(rect, games[i]));
+            using var f = new Font("Segoe UI", 15 * scale, FontStyle.Regular, GraphicsUnit.Pixel);
+            using var b = new SolidBrush(Color.FromArgb(150, 255, 255, 255));
+            g.DrawString("Nenhum jogo nesta pasta.", f, b, area.Left, area.Top);
         }
-        return new RenderResult { Image = bmp, Cards = cards, Total = games.Count, Gear = gearRect };
+
+        if (showTabs)
+        {
+            var labels = new List<(string key, string label)> { (AllTab, "Todos") };
+            labels.AddRange(cfg.Collections.Select(c => (c.Name, c.Name)));
+            using var font = new Font("Segoe UI Semibold", 15 * scale, FontStyle.Regular, GraphicsUnit.Pixel);
+            var x = Math.Max(area.Left, x0);
+            var y = area.Top - tabH - (int)(22 * scale);
+            var padX = (int)(18 * scale);
+            foreach (var (key, label) in labels)
+            {
+                var tw = (int)Math.Ceiling(g.MeasureString(label, font).Width) + 2 * padX;
+                if (x + tw > area.Right) break;
+                var r = new Rectangle(x, y, tw, tabH);
+                var active = key == activeTab;
+                using (var path = Rounded(r, tabH / 2f))
+                using (var fill = new SolidBrush(active ? Color.FromArgb(240, 255, 255, 255) : Color.FromArgb(70, 0, 0, 0)))
+                    g.FillPath(fill, path);
+                if (!active)
+                    using (var path = Rounded(r, tabH / 2f))
+                    using (var pen = new Pen(Color.FromArgb(40, 255, 255, 255), Math.Max(1, scale)))
+                        g.DrawPath(pen, path);
+                using var tb = new SolidBrush(active ? Color.FromArgb(25, 28, 36) : Color.FromArgb(225, 255, 255, 255));
+                using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+                g.DrawString(label, font, tb, r, sf);
+                tabs.Add(new TabHit(r, key, label, active));
+                x += tw + (int)(8 * scale);
+            }
+        }
+
+        return new WallLayout { Background = bmp, Cards = cards, Tabs = tabs, Gear = gearRect, Total = games.Count, Scale = scale };
     }
 
     /// <summary>Engrenagem branca com furo, sobre um círculo escuro discreto (aparece em fundo claro ou escuro).</summary>
@@ -205,39 +304,36 @@ public static class Renderer
     static int CardHeight(int w, bool names) =>
         (int)Math.Round(w * CoverRatio) + (names ? (int)Math.Round(w * LabelRatio) : 0);
 
-    static void DrawCard(Graphics g, Game game, Rectangle r, bool names, Color labelColor, Color textColor, CoverCache cache)
+    /// <summary>
+    /// Desenha a capa num cartão do tamanho exato, com cantos arredondados transparentes.
+    /// A redução é feita em duas etapas (metade do caminho, depois o tamanho final) para a capa ficar nítida.
+    /// </summary>
+    static Bitmap CardBitmapCore(Game game, Size size, AppConfig cfg, CoverCache cache)
     {
-        var radius = Math.Max(2f, r.Width * 0.03f);
+        int w = size.Width, h = size.Height;
+        var labelColor = ParseColor(cfg.LabelColor, Color.FromArgb(58, 64, 76));
+        var textColor = ParseColor(cfg.TextColor, Color.White);
 
-        // sombra suave
-        for (var i = 1; i <= 5; i++)
+        using var flat = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
+        using (var cg = Graphics.FromImage(flat))
         {
-            using var sp = Rounded(new RectangleF(r.X - i * 0.5f, r.Y + i * 1.2f, r.Width + i, r.Height + i * 0.5f), radius + i);
-            using var sb = new SolidBrush(Color.FromArgb(16, 0, 0, 0));
-            g.FillPath(sb, sp);
-        }
-
-        // Desenha o cartão numa imagem à parte e "recorta" com cantos arredondados suaves.
-        using var card = new Bitmap(r.Width, r.Height, PixelFormat.Format32bppArgb);
-        using (var cg = Graphics.FromImage(card))
-        {
-            cg.InterpolationMode = InterpolationMode.HighQualityBicubic;
-            cg.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            cg.SmoothingMode = SmoothingMode.AntiAlias;
-            cg.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-
-            var coverH = (int)Math.Round(r.Width * CoverRatio);
-            var coverRect = new Rectangle(0, 0, r.Width, coverH);
-            var cover = cache.Get(game.CoverPath);
-            if (cover != null) DrawFill(cg, cover, coverRect, game.Installing);
+            Quality(cg);
+            var coverH = (int)Math.Round(w * CoverRatio);
+            var coverRect = new Rectangle(0, 0, w, coverH);
+            var cover = cache.Get(game.CoverPath, 1200);
+            if (cover != null)
+            {
+                using var sharp = Downscale(cover, Math.Min(cover.Width, w * 2));
+                DrawFill(cg, sharp, coverRect, game.Installing);
+            }
             else DrawPlaceholder(cg, game.DisplayName, coverRect);
             if (game.Installing) DrawInstalling(cg, game, coverRect);
 
-            if (names)
+            if (cfg.ShowNames)
             {
-                var label = new Rectangle(0, coverH, r.Width, r.Height - coverH);
+                var label = new Rectangle(0, coverH, w, h - coverH);
                 using (var lb = new SolidBrush(labelColor)) cg.FillRectangle(lb, label);
-                using var font = new Font("Segoe UI", Math.Max(9f, r.Width * 0.082f), FontStyle.Bold, GraphicsUnit.Pixel);
+                using var font = new Font("Segoe UI", Math.Max(9f, w * 0.082f), FontStyle.Bold, GraphicsUnit.Pixel);
                 using var tb = new SolidBrush(textColor);
                 using var sf = new StringFormat
                 {
@@ -246,15 +342,77 @@ public static class Renderer
                     Trimming = StringTrimming.EllipsisCharacter,
                     FormatFlags = StringFormatFlags.LineLimit,
                 };
-                var pad = r.Width * 0.05f;
-                cg.DrawString(game.DisplayName, font, tb, new RectangleF(pad, label.Y + 1, r.Width - 2 * pad, label.Height - 2), sf);
+                var pad = w * 0.05f;
+                cg.DrawString(game.DisplayName, font, tb, new RectangleF(pad, label.Y + 1, w - 2 * pad, label.Height - 2), sf);
             }
         }
 
-        using var path = Rounded(r, radius);
-        using var brush = new TextureBrush(card, WrapMode.Clamp);
-        brush.TranslateTransform(r.X, r.Y);
-        g.FillPath(brush, path);
+        var card = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
+        using (var g = Graphics.FromImage(card))
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            using var path = Rounded(new RectangleF(0, 0, w, h), Math.Max(2f, w * 0.03f));
+            using var brush = new TextureBrush(flat, WrapMode.Clamp);
+            g.FillPath(brush, path);
+        }
+        return card;
+    }
+
+    static Bitmap Downscale(Image src, int width)
+    {
+        var height = Math.Max(1, (int)Math.Round(src.Height * (width / (double)src.Width)));
+        var b = new Bitmap(width, height, PixelFormat.Format32bppPArgb);
+        using var g = Graphics.FromImage(b);
+        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+        using var attr = new ImageAttributes();
+        attr.SetWrapMode(WrapMode.TileFlipXY);
+        g.DrawImage(src, new Rectangle(0, 0, width, height), 0, 0, src.Width, src.Height, GraphicsUnit.Pixel, attr);
+        return b;
+    }
+
+    /// <summary>Quanto o cartão pode crescer ao levantar (para saber que área redesenhar).</summary>
+    public static int HoverMargin(Rectangle r, float scale) => (int)Math.Ceiling(r.Width * 0.05f + 16 * scale);
+
+    /// <summary>
+    /// Desenha o cartão com sombra. <paramref name="t"/> vai de 0 (parado) a 1 (mouse em cima):
+    /// o cartão sobe, cresce um pouco e a sombra fica maior, como na biblioteca da Steam.
+    /// </summary>
+    public static void DrawCard(Graphics g, Bitmap card, Rectangle r, float t, float scale)
+    {
+        var e = 1 - (1 - t) * (1 - t) * (1 - t); // desaceleração suave
+        var lift = 7 * scale * e;
+        var grow = 1 + 0.04f * e;
+        var w = r.Width * grow;
+        var h = r.Height * grow;
+        var x = r.X + (r.Width - w) / 2;
+        var y = r.Y + (r.Height - h) / 2 - lift;
+        var radius = Math.Max(2f, w * 0.03f);
+
+        var layers = 6;
+        for (var i = 1; i <= layers; i++)
+        {
+            var spread = i * (0.6f + 1.2f * e) * scale;
+            var drop = (1.2f + 2.5f * e) * i * scale;
+            using var sp = Rounded(new RectangleF(x - spread, y + drop * 0.6f, w + 2 * spread, h + spread), radius + spread);
+            using var sb = new SolidBrush(Color.FromArgb((int)(14 + 6 * e), 0, 0, 0));
+            g.FillPath(sb, sp);
+        }
+
+        if (t <= 0.001f)
+            g.DrawImageUnscaled(card, r.X, r.Y);
+        else
+        {
+            var old = g.InterpolationMode;
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.DrawImage(card, new RectangleF(x, y, w, h));
+            g.InterpolationMode = old;
+            // brilho leve por cima, como na Steam
+            using var path = Rounded(new RectangleF(x, y, w, h), radius);
+            using var glow = new LinearGradientBrush(new RectangleF(x, y, w, h), Color.FromArgb((int)(40 * e), 255, 255, 255), Color.FromArgb(0, 255, 255, 255), LinearGradientMode.ForwardDiagonal);
+            g.FillPath(glow, path);
+        }
     }
 
     static void DrawPlaceholder(Graphics g, string name, Rectangle r)

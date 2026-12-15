@@ -150,6 +150,43 @@
   .folder-games .mini img { width: 100%; height: 100%; object-fit: cover; }
   .folder-games .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+  /* estilo do mural */
+  .styles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .styles button { border: 1px solid var(--line2); background: var(--panel2); border-radius: 10px; padding: 12px; cursor: pointer; text-align: left;
+    display: flex; flex-direction: column; gap: 3px; transition: .15s; }
+  .styles button:hover { border-color: #4a5164; }
+  .styles button.on { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-bg); }
+  .styles b { font-weight: 600; margin-top: 8px; }
+  .styles span { font-size: 12px; color: var(--muted); }
+  .mini-wall { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 8px; border-radius: 6px; background: #12151d; }
+  .mini-wall i { aspect-ratio: 2/3; border-radius: 2px; background: linear-gradient(160deg, #4a5268, #2b3142); }
+  .mini-wall.tabs-on { grid-template-columns: repeat(3, 1fr); }
+  .mini-wall em { height: 7px; border-radius: 7px; background: #3a4154; margin-bottom: 2px; }
+  .mini-wall em:first-child { background: #fff; }
+  .hint-line { color: var(--muted); font-size: 12.5px; margin: 10px 0 0; }
+  .hint-line a { color: var(--accent2); cursor: pointer; text-decoration: underline; }
+
+  /* pastas */
+  .folders-layout { display: grid; grid-template-columns: 300px 1fr; gap: 24px; align-items: start; }
+  .folder-list { position: sticky; top: 0; }
+  .col { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 8px; cursor: pointer; }
+  .col:hover { background: var(--panel2); }
+  .col.on { background: var(--accent-bg); color: var(--accent2); }
+  .col svg { width: 17px; height: 17px; flex: none; }
+  .col .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .col small { color: var(--faint); font-size: 12px; }
+  .new-folder { display: flex; gap: 8px; margin-top: 12px; }
+  .new-folder input { flex: 1; min-width: 0; }
+  .folder-head { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+  .folder-head h3 { margin: 0; font-size: 18px; font-weight: 600; margin-right: auto; }
+  .game.in { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .game .check { position: absolute; top: 8px; left: 8px; width: 26px; height: 26px; border-radius: 50%; background: rgba(10,12,16,.7);
+    border: 2px solid rgba(255,255,255,.6); display: flex; align-items: center; justify-content: center; }
+  .game.in .check { background: var(--accent); border-color: var(--accent); }
+  .game .check svg { width: 14px; height: 14px; color: #fff; opacity: 0; }
+  .game.in .check svg { opacity: 1; }
+  .menu .sub-title { color: var(--faint); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; padding: 6px 12px 2px; }
+
   .menu { position: fixed; z-index: 50; background: #1d212c; border: 1px solid var(--line2); border-radius: 10px; padding: 6px; min-width: 210px;
     box-shadow: 0 12px 40px rgba(0,0,0,.5); display: none; }
   .menu.on { display: block; animation: fade .12s; }
@@ -208,6 +245,9 @@
   <symbol id="i-dots" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g></symbol>
   <symbol id="i-folder" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
   <symbol id="i-exe" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8h18M7 13l2 2-2 2M11 17h4"/></g></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3" d="m5 12 5 5 9-10"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="m6 15 6-6 6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="m6 9 6 6 6-6"/></symbol>
   <symbol id="i-chev" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="m9 6 6 6-6 6"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M6 6l12 12M18 6 6 18"/></symbol>
 </svg>
@@ -223,6 +263,7 @@
   <nav>
     <button data-page="mural" class="on"><svg><use href="#i-wall"/></svg>Mural</button>
     <button data-page="jogos"><svg><use href="#i-grid"/></svg>Jogos</button>
+    <button data-page="pastas"><svg><use href="#i-folder"/></svg>Pastas</button>
     <button data-page="libs"><svg><use href="#i-lib"/></svg>Bibliotecas</button>
     <button data-page="geral"><svg><use href="#i-cog"/></svg>Geral</button>
     <div class="spacer"></div>
@@ -236,6 +277,15 @@
       <p class="sub">Cores, fundo e tamanho das capas. A prévia mostra o monitor principal.</p>
       <div class="two">
         <div>
+          <div class="card">
+            <h3>Estilo</h3>
+            <div class="styles" id="styles">
+              <button data-style="Minimalista"><div class="mini-wall"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><b>Minimalista</b><span>Só as capas</span></button>
+              <button data-style="Completo"><div class="mini-wall tabs-on"><em></em><em></em><em></em><i></i><i></i><i></i><i></i><i></i><i></i></div><b>Completo</b><span>Abas com "Todos" e as suas pastas</span></button>
+            </div>
+            <p class="hint-line" id="styleHint"></p>
+          </div>
+
           <div class="card">
             <h3>Fundo</h3>
             <div class="row"><span class="lbl">Cor de fundo</span><label class="swatch"><input type="color" data-key="BackgroundColor"></label></div>
@@ -302,6 +352,26 @@
         <button class="btn small" id="btnHideAll">Esconder todos</button>
       </div>
       <div class="grid" id="grid"></div>
+    </section>
+
+    <!-- PASTAS -->
+    <section class="page" id="p-pastas">
+      <h2>Pastas</h2>
+      <p class="sub">Agrupe jogos do seu jeito. No estilo <b>Completo</b>, cada pasta vira uma aba no topo do mural, ao lado de "Todos".</p>
+      <div class="folders-layout">
+        <div class="card folder-list">
+          <h3>Suas pastas</h3>
+          <div id="colList"></div>
+          <form id="newFolderForm" class="new-folder">
+            <input type="text" id="newFolderName" placeholder="Nome da nova pasta" maxlength="40">
+            <button class="btn primary" type="submit">Criar</button>
+          </form>
+        </div>
+        <div>
+          <div class="folder-head" id="folderHead"></div>
+          <div class="grid" id="folderGrid"></div>
+        </div>
+      </div>
     </section>
 
     <!-- BIBLIOTECAS -->
@@ -411,6 +481,71 @@ function renderConfig() {
   $('#btnBgClear').style.display = c.BackgroundImage ? '' : 'none';
   $$('#launchMode button').forEach(b => b.classList.toggle('on', String(c.DoubleClickToLaunch) === b.dataset.v));
   $$('#corner button').forEach(b => b.classList.toggle('on', b.dataset.c === c.Gear));
+  renderStyle();
+}
+
+// estilo do mural
+$$('#styles button').forEach(b => b.onclick = () => { set('Style', b.dataset.style); renderConfig(); });
+function renderStyle() {
+  $$('#styles button').forEach(b => b.classList.toggle('on', b.dataset.style === S.config.Style));
+  const hint = $('#styleHint'); hint.replaceChildren();
+  if (S.config.Style === 'Completo' && !(S.collections || []).length) {
+    hint.append('Você ainda não criou pastas. ');
+    const a = el('a', null, 'Criar pastas'); a.onclick = () => $('nav button[data-page=pastas]').click();
+    hint.append(a, ' — sem pastas, o mural mostra só "Todos".');
+  } else if (S.config.Style === 'Completo') {
+    hint.textContent = 'Clique numa aba no próprio papel de parede para trocar de pasta.';
+  }
+}
+
+// pastas criadas pelo usuário
+let selFolder = null;
+$('#newFolderForm').onsubmit = e => {
+  e.preventDefault();
+  const n = $('#newFolderName').value.trim();
+  if (!n) return;
+  selFolder = n;
+  send('newFolder', { name: n });
+  $('#newFolderName').value = '';
+};
+function renderCollections() {
+  const cols = S.collections || [];
+  if (!cols.some(c => c.name === selFolder)) selFolder = cols.length ? cols[0].name : null;
+  const list = $('#colList'); list.replaceChildren();
+  if (!cols.length) list.append(el('div', 'empty', 'Nenhuma pasta ainda. Crie uma abaixo.'));
+  for (const c of cols) {
+    const row = el('div', 'col' + (c.name === selFolder ? ' on' : ''));
+    const n = c.games.filter(id => S.games.some(g => g.id === id)).length;
+    row.append(icon('i-folder'), el('span', 'nm', c.name), el('small', null, String(n)));
+    row.onclick = () => { selFolder = c.name; renderCollections(); };
+    list.append(row);
+  }
+
+  const head = $('#folderHead'), grid = $('#folderGrid');
+  head.replaceChildren(); grid.replaceChildren();
+  const c = cols.find(x => x.name === selFolder);
+  if (!c) { grid.append(el('div', 'empty', 'Crie uma pasta para escolher os jogos dela.')); return; }
+  const set_ = new Set(c.games);
+  head.append(el('h3', null, c.name));
+  const hint = el('span', 'count', `${c.games.filter(id => S.games.some(g => g.id === id)).length} jogos · clique nas capas para pôr ou tirar`);
+  const up = el('button', 'btn small', 'Subir'); up.onclick = () => send('moveFolder', { name: c.name, dir: 'up' });
+  const down = el('button', 'btn small', 'Descer'); down.onclick = () => send('moveFolder', { name: c.name, dir: 'down' });
+  const ren = el('button', 'btn small', 'Renomear'); ren.onclick = () => openRename({ kind: 'folder', name: c.name });
+  const del = el('button', 'btn small ghost', 'Apagar pasta'); del.onclick = () => { if (confirm(`Apagar a pasta "${c.name}"? Os jogos continuam no mural.`)) send('deleteFolder', { name: c.name }); };
+  head.append(hint, up, down, ren, del);
+
+  // jogos da pasta primeiro, depois os outros
+  const games = [...S.games].sort((a, b) => (set_.has(b.id) - set_.has(a.id)));
+  for (const g of games) {
+    const card = el('div', 'game' + (set_.has(g.id) ? ' in' : ''));
+    const art = el('div', 'art');
+    if (g.cover) { const img = new Image(); img.loading = 'lazy'; img.src = g.cover; art.append(img); } else art.textContent = g.name;
+    const meta = el('div', 'meta'); meta.append(el('div', 'name', g.name));
+    const check = el('div', 'check'); check.append(icon('i-check'));
+    card.append(art, meta, check);
+    card.onclick = () => send('toggleInFolder', { id: g.id, name: c.name });
+    grid.append(card);
+  }
 }
 
 $('#btnBg').onclick = () => send('pickBg');
@@ -473,6 +608,7 @@ $('#btnHideAll').onclick = () => send('hideAll');
 // Abas: Todos, cada loja e cada pasta adicionada (com os jogos dela).
 function tabList() {
   const tabs = [{ key: 'all', label: 'Todos', test: () => true }];
+  for (const c of S.collections || []) { const ids = new Set(c.games); tabs.push({ key: 'c:' + c.name, label: c.name, folder: true, test: g => ids.has(g.id) }); }
   for (const s of ['Steam', 'Epic', 'Xbox']) tabs.push({ key: 's:' + s, label: s === 'Epic' ? 'Epic Games' : s, test: g => g.source === s });
   for (const p of S.folders) tabs.push({ key: 'f:' + p, label: p.split(/[\\/]/).filter(Boolean).pop() || p, title: p, folder: true, test: g => g.group === p });
   tabs.push({ key: 'avulso', label: 'Avulsos', test: g => g.group === 'avulso' });
@@ -540,6 +676,14 @@ function openMenu(g, anchor) {
   if (g.customCover) item('Voltar à capa original', () => send('resetCover', { id: g.id }));
   item('Escolher como abrir…', () => send('exe', { id: g.id }));
   if (g.customExe) item('Voltar ao jeito padrão de abrir', () => send('resetExe', { id: g.id }));
+  const cols = S.collections || [];
+  if (cols.length) {
+    menu.append(el('hr'), el('div', 'sub-title', 'Pastas'));
+    for (const c of cols) {
+      const inIt = c.games.includes(g.id);
+      item((inIt ? '✓ ' : '  ') + c.name, () => send('toggleInFolder', { id: g.id, name: c.name }));
+    }
+  }
   menu.append(el('div', 'note', 'Abre com: ' + (g.launch || 'não achei o .exe')));
   menu.classList.add('on');
   const r = anchor.getBoundingClientRect();
@@ -555,14 +699,18 @@ $('main').addEventListener('scroll', closeMenu);
 let renaming = null;
 function openRename(g) {
   renaming = g;
-  $('#modalSub').textContent = 'Nome original: ' + g.original + '. Deixe vazio para voltar ao original.';
+  $('#modalSub').textContent = g.kind === 'folder' ? 'Novo nome da pasta.' : 'Nome original: ' + g.original + '. Deixe vazio para voltar ao original.';
   $('#modalInput').value = g.name;
   $('#modal').classList.add('on');
   setTimeout(() => { $('#modalInput').focus(); $('#modalInput').select(); }, 30);
 }
 function closeModal() { $('#modal').classList.remove('on'); renaming = null; }
 $('#modalCancel').onclick = closeModal;
-$('#modalOk').onclick = () => { if (renaming) send('rename', { id: renaming.id, value: $('#modalInput').value }); closeModal(); };
+$('#modalOk').onclick = () => {
+  if (renaming?.kind === 'folder') { const v = $('#modalInput').value.trim(); if (v) { selFolder = v; send('renameFolder', { name: renaming.name, value: v }); } }
+  else if (renaming) send('rename', { id: renaming.id, value: $('#modalInput').value });
+  closeModal();
+};
 $('#modalInput').onkeydown = e => { if (e.key === 'Enter') $('#modalOk').click(); };
 
 // mensagens do programa
@@ -571,7 +719,7 @@ chrome.webview.addEventListener('message', e => {
   const m = e.data;
   if (m.type === 'state') {
     S = m;
-    renderConfig(); renderLibs(); renderGames();
+    renderConfig(); renderLibs(); renderGames(); renderCollections();
   } else if (m.type === 'preview') {
     $('#preview').src = m.url;
     const info = $('#previewInfo');

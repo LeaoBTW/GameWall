@@ -14,6 +14,10 @@ public sealed class TrayApp : ApplicationContext
     readonly Control ui = new();
     readonly NotifyIcon tray;
     readonly DesktopClicks clicks;
+    readonly LiveWall live = new();
+    readonly TaskbarCreatedWatcher taskbarWatcher;
+    List<CardHit> staticCards = new();
+    List<Rectangle> staticGears = new();
     readonly System.Windows.Forms.Timer displayTimer = new() { Interval = 1500 };
     SettingsForm? form;
     bool loading;
@@ -37,8 +41,18 @@ public sealed class TrayApp : ApplicationContext
         };
         tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) OpenSettings(); };
 
-        clicks = new DesktopClicks(ui, g => Launcher.Launch(g, Config)) { DoubleClick = Config.DoubleClickToLaunch, OpenSettings = OpenSettings };
+        clicks = new DesktopClicks(ui)
+        {
+            DoubleClick = Config.DoubleClickToLaunch,
+            HitTest = HitTest,
+            Activate = Activate,
+            Hover = p => live.Hover(p),
+            IsOwnWindow = h => live.IsOwnWindow(h),
+        };
         clicks.Start();
+
+        // Explorer reiniciou (a camada do papel de parede some junto): recria o mural vivo.
+        taskbarWatcher = new TaskbarCreatedWatcher(() => { live.Reset(); ApplyWallpaper(); });
 
         // Resolução ou monitores mudaram: refaz o mural.
         displayTimer.Tick += (_, _) => { displayTimer.Stop(); ApplyWallpaper(); };
@@ -101,14 +115,43 @@ public sealed class TrayApp : ApplicationContext
                 applyAgain = false;
                 clicks.DoubleClick = Config.DoubleClickToLaunch;
                 var visible = Library.Visible(Config, Games);
+                // Mural vivo (nítido, com animação e abas) por cima do papel de parede.
+                try { await live.UpdateAsync(Config, visible, Cache); } catch { live.Reset(); }
+                // Imagem de reserva: aparece quando o programa está fechado.
                 var (cards, gears) = await Task.Run(() => Wallpaper.Apply(Config, visible, Cache));
-                clicks.SetTargets(cards, gears);
+                staticCards = cards;
+                staticGears = gears;
             } while (applyAgain);
             Status?.Invoke("Papel de parede atualizado.");
         }
         catch (Exception ex) { Status?.Invoke("Erro ao aplicar: " + ex.Message); }
         finally { applying = false; }
     }
+
+    object? HitTest(Point p)
+    {
+        if (live.Active) return live.HitTest(p);
+        if (staticGears.Any(r => r.Contains(p))) return "gear";
+        return staticCards.FirstOrDefault(c => c.Bounds.Contains(p));
+    }
+
+    void Activate(object target)
+    {
+        switch (target)
+        {
+            case CardHit c: Launcher.Launch(c.Game, Config); break;
+            case TabHit t when t.Key != Config.ActiveTab:
+                Config.ActiveTab = t.Key;
+                Config.Save();
+                ApplyWallpaper();
+                SettingsChanged?.Invoke();
+                break;
+            case "gear": OpenSettings(); break;
+        }
+    }
+
+    /// <summary>Algo mudou fora da janela de configurações (ex.: aba trocada no mural).</summary>
+    public event Action? SettingsChanged;
 
     // ---------- vigia as lojas e pastas: jogo novo, removido ou baixando atualiza sozinho ----------
 
@@ -170,6 +213,8 @@ public sealed class TrayApp : ApplicationContext
         SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
         foreach (var w in watchers) w.Dispose();
         clicks.Dispose();
+        taskbarWatcher.Dispose();
+        live.Dispose();
         tray.Visible = false;
         tray.Dispose();
         form?.Close();

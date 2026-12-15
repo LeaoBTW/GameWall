@@ -41,10 +41,12 @@ public sealed class SettingsForm : Form
         applyTimer.Tick += (_, _) => { applyTimer.Stop(); app.ApplyWallpaper(); };
         app.Status += OnStatus;
         app.GamesChanged += OnGamesChanged;
+        app.SettingsChanged += OnSettingsChanged;
         FormClosed += (_, _) =>
         {
             app.Status -= OnStatus;
             app.GamesChanged -= OnGamesChanged;
+            app.SettingsChanged -= OnSettingsChanged;
             if (applyTimer.Enabled) { applyTimer.Stop(); app.ApplyWallpaper(); }
         };
         Load += async (_, _) => await InitWebAsync();
@@ -122,6 +124,8 @@ public sealed class SettingsForm : Form
 
     void OnStatus(string m) => Post(new { type = "status", text = m });
 
+    void OnSettingsChanged() { SendState(); RenderPreview(); }
+
     void OnGamesChanged()
     {
         thumbs.Clear();
@@ -158,7 +162,9 @@ public sealed class SettingsForm : Form
                 ["MarginLeft"] = Cfg.MarginLeft, ["MarginTop"] = Cfg.MarginTop, ["MarginRight"] = Cfg.MarginRight, ["MarginBottom"] = Cfg.MarginBottom,
                 ["Sort"] = Cfg.Sort.ToString(), ["Gear"] = Cfg.Gear.ToString(), ["DoubleClickToLaunch"] = Cfg.DoubleClickToLaunch,
                 ["Startup"] = IsStartupEnabled(),
+                ["Style"] = Cfg.Style.ToString(), ["ActiveTab"] = Cfg.ActiveTab,
             },
+            collections = Cfg.Collections.Select(c => new { c.Name, Games = c.Games }),
             folders = Cfg.GameFolders,
             singles = Cfg.SingleGames,
             games = app.Games.OrderBy(g => g.DisplayName, StringComparer.CurrentCultureIgnoreCase).Select(g => new
@@ -307,6 +313,45 @@ public sealed class SettingsForm : Form
                 break;
             case "resetExe" when game != null: Cfg.CustomExes.Remove(game.Id); Cfg.Save(); SendState(); break;
             case "launch" when game != null: Launcher.Launch(game, Cfg); break;
+
+            // pastas criadas pelo usuário (abas do modo completo)
+            case "newFolder":
+            {
+                var n = Str("name").Trim();
+                if (n != "" && !Cfg.Collections.Any(c => c.Name.Equals(n, StringComparison.CurrentCultureIgnoreCase)))
+                { Cfg.Collections.Add(new GameCollection { Name = n }); Changed(); SendState(); }
+                break;
+            }
+            case "renameFolder":
+            {
+                var c = Cfg.Collections.FirstOrDefault(x => x.Name == Str("name"));
+                var n = Str("value").Trim();
+                if (c != null && n != "" && !Cfg.Collections.Any(x => x != c && x.Name.Equals(n, StringComparison.CurrentCultureIgnoreCase)))
+                {
+                    if (Cfg.ActiveTab == c.Name) Cfg.ActiveTab = n;
+                    c.Name = n; Changed(); SendState();
+                }
+                break;
+            }
+            case "deleteFolder":
+                Cfg.Collections.RemoveAll(x => x.Name == Str("name"));
+                if (!Cfg.Collections.Any(x => x.Name == Cfg.ActiveTab)) Cfg.ActiveTab = "";
+                Changed(); SendState();
+                break;
+            case "moveFolder":
+            {
+                var i = Cfg.Collections.FindIndex(x => x.Name == Str("name"));
+                var j = i + (Str("dir") == "up" ? -1 : 1);
+                if (i >= 0 && j >= 0 && j < Cfg.Collections.Count)
+                { (Cfg.Collections[i], Cfg.Collections[j]) = (Cfg.Collections[j], Cfg.Collections[i]); Changed(); SendState(); }
+                break;
+            }
+            case "toggleInFolder" when game != null:
+            {
+                var c = Cfg.Collections.FirstOrDefault(x => x.Name == Str("name"));
+                if (c != null) { if (!c.Games.Remove(game.Id)) c.Games.Add(game.Id); Changed(); SendState(); }
+                break;
+            }
         }
     }
 
@@ -337,6 +382,8 @@ public sealed class SettingsForm : Form
             case "MarginBottom": Cfg.MarginBottom = Math.Clamp(I(), 0, 3000); break;
             case "Sort": if (Enum.TryParse<SortMode>(S(), out var so)) Cfg.Sort = so; break;
             case "Gear": if (Enum.TryParse<GearCorner>(S(), out var gc)) Cfg.Gear = gc; break;
+            case "Style": if (Enum.TryParse<WallStyle>(S(), out var st)) Cfg.Style = st; break;
+            case "ActiveTab": Cfg.ActiveTab = S(); break;
             case "DoubleClickToLaunch": Cfg.DoubleClickToLaunch = B(); break;
             case "Startup": SetStartup(B()); SendState(); return;
             default: return;

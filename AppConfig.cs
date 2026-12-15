@@ -7,6 +7,16 @@ public enum SortMode { UltimoJogado, Nome, NomeZA, Instalacao, InstalacaoAntigos
 
 public enum GearCorner { Nenhum, SuperiorEsquerdo, SuperiorDireito, InferiorEsquerdo, InferiorDireito }
 
+/// <summary>Minimalista: só a grade. Completo: abas no topo com "Todos" e as pastas criadas.</summary>
+public enum WallStyle { Minimalista, Completo }
+
+/// <summary>Pasta criada pelo usuário para agrupar jogos (aparece como aba no modo completo).</summary>
+public class GameCollection
+{
+    public string Name { get; set; } = "";
+    public List<string> Games { get; set; } = new();
+}
+
 public static class AppPaths
 {
     public static string ConfigDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MuralDeJogos");
@@ -43,6 +53,10 @@ public class AppConfig
     public int MarginRight { get; set; } = 40;
     public int MarginBottom { get; set; } = 30;
     public SortMode Sort { get; set; } = SortMode.UltimoJogado;
+    public WallStyle Style { get; set; } = WallStyle.Minimalista;
+    public List<GameCollection> Collections { get; set; } = new();
+    /// <summary>Aba aberta no mural (nome da pasta; vazio = Todos).</summary>
+    public string ActiveTab { get; set; } = "";
 
     // Comportamento
     public bool DoubleClickToLaunch { get; set; } = true;
